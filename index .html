@@ -1,0 +1,740 @@
+<!-- ============ ADD THIS COMPLETE CODE JUST BEFORE </body> ============ -->
+<style>
+/* HIDE LOGIN / SIGNUP WHEN LOGGED IN */
+body.is-logged-in .auth-only,
+body.is-logged-in .auth-block,
+body.is-logged-in #view-auth{ display:none !important; }
+
+/* HIDE SIDEBAR MENU EXCEPT OVERVIEW FOR INVESTOR */
+body.is-logged-in #investorMenu button:not(:first-child){ display:none !important; }
+
+/* HIDE TOP HEADER BUTTONS EXCEPT LOGOUT */
+body.is-logged-in #topHeaderActions button:not(.logout-btn){ display:none !important; }
+
+/* LOGOUT BUTTON - ALWAYS ACTIVE - NEVER HIDE */
+.logout-btn{
+  display:inline-flex !important;
+  visibility:visible !important;
+  opacity:1 !important;
+  pointer-events:auto !important;
+  background:#EF4444 !important;
+  color:#fff !important;
+  font-weight:800 !important;
+  padding:10px 22px !important;
+  border-radius:999px !important;
+  font-size:14px !important;
+  cursor:pointer !important;
+  border:none !important;
+  align-items:center;
+  justify-content:center;
+  gap:6px;
+}
+.logout-btn:active{ transform:scale(.97); }
+
+/* HIDE KYC / EMPTY BANNER */
+body.is-logged-in #kycBanner,
+body.is-logged-in #emptyBanner{ display:none !important; }
+
+/* ===== HIDE ACCOUNT OVERVIEW FROM HOMEPAGE - COMPLETE ===== */
+#view-landing .logged-block,
+#view-landing .logged-only,
+#view-landing #landingOvName,
+#view-landing #landingOvBalance,
+#view-landing #landingOvInvested,
+#view-landing #landingOvProfit{
+  display:none !important;
+  visibility:hidden !important;
+  height:0 !important;
+  overflow:hidden !important;
+}
+#view-landing button[onclick*="goView('dashboard')"],
+#view-landing button[onclick*='goView("dashboard")'],
+#view-landing a[href*="dashboard"]{
+  display:none !important;
+}
+/* Homepage always shows Sign Up / Login - even if logged in */
+#view-landing .auth-block{
+  display:block !important;
+}
+#view-landing .auth-only{
+  display:inline-flex !important;
+}
+/* Hide the Investor Overview preview card on homepage */
+#view-landing section.logged-block{
+  display:none !important;
+}
+</style>
+
+<script>
+// ===== HIDE ACCOUNT OVERVIEW FROM HOMEPAGE - COMPLETE JS =====
+(function(){
+  // 1. Remove all logged-in account preview from homepage on load
+  function hideHomepageAccount(){
+    // Remove Welcome Back block
+    document.querySelectorAll('#view-landing .logged-block').forEach(function(el){
+      el.style.display='none';
+      el.remove();
+    });
+    // Remove My Dashboard / My Overview buttons on homepage
+    document.querySelectorAll('#view-landing button').forEach(function(btn){
+      var txt = (btn.textContent||'').toLowerCase();
+      var onclick = btn.getAttribute('onclick')||'';
+      if(onclick.indexOf("goView('dashboard')")!==-1 || onclick.indexOf('goView("dashboard")')!==-1 || txt.indexOf('my dashboard')!==-1 || txt.indexOf('my overview')!==-1 || txt.indexOf('open full dashboard')!==-1 || txt.indexOf("you're in")!==-1){
+        btn.style.display='none';
+        btn.remove();
+      }
+    });
+    // Force homepage to always show Sign Up / Login
+    document.querySelectorAll('#view-landing .auth-block').forEach(function(el){ el.style.display='block'; });
+    document.querySelectorAll('#view-landing .auth-only').forEach(function(el){ el.style.display='inline-flex'; });
+    // Remove landing overview ids if they exist
+    ['landingOvName','landingOvBalance','landingOvInvested','landingOvProfit'].forEach(function(id){
+      var e=document.getElementById(id);
+      if(e && e.closest('section')){ e.closest('section').style.display='none'; }
+    });
+  }
+
+  // 2. Make sure Login goes straight to Dashboard, NOT Homepage
+  var _oldHandleAuth = window.handleAuth;
+  // We keep original handleAuth, but after login we force dashboard
+  // This runs after page loads
+  document.addEventListener('DOMContentLoaded', function(){
+    hideHomepageAccount();
+    // Run again after 500ms in case JS renders late
+    setTimeout(hideHomepageAccount, 500);
+    setTimeout(hideHomepageAccount, 1500);
+  });
+
+  // 3. Override goView - if user clicks Home while logged in, homepage stays clean
+  var _oldGoView = window.goView;
+  window.goView = function(v){
+    if(v=='dashboard' && !window.currentUser){ window.openAuth('login'); return; }
+    document.querySelectorAll('.view').forEach(function(e){ e.classList.remove('active'); });
+    var target = document.getElementById('view-'+v);
+    if(target) target.classList.add('active');
+    window.scrollTo({top:0});
+    if(v=='dashboard' && window.refreshUI) window.refreshUI();
+    if(v=='landing') setTimeout(hideHomepageAccount, 100);
+  };
+
+  // 4. Override goViewDirect too
+  var _oldGoViewDirect = window.goViewDirect;
+  window.goViewDirect = function(v){
+    document.querySelectorAll('.view').forEach(function(e){ e.classList.remove('active'); });
+    var target = document.getElementById('view-'+v);
+    if(target) target.classList.add('active');
+    window.scrollTo({top:0});
+    if(v=='landing') setTimeout(hideHomepageAccount, 100);
+  };
+
+  // 5. Make sure Logout still works
+  if(!window.doLogout){
+    window.doLogout = function(){ 
+      var m=document.getElementById('logoutModal');
+      if(m) m.classList.add('open');
+    };
+  }
+  if(!window.confirmLogout){
+    window.confirmLogout = function(){
+      var m=document.getElementById('logoutModal');
+      if(m) m.classList.remove('open');
+      localStorage.removeItem('sonnex_current');
+      window.currentUser=null;
+      if(window.applyAuthUI) window.applyAuthUI();
+      window.goViewDirect('landing');
+      alert('✅ Logged out successfully.');
+    };
+  }
+
+  // Run immediately too
+  hideHomepageAccount();
+})();
+<!-- ============ ANT DESIGN PRO (ADMIN) + CLIENT PORTAL (USER) TEMPLATES ============ -->
+<style>
+/* ================= CLIENT PORTAL TEMPLATE - USER ================= */
+body.client-portal #view-dashboard{
+  background:#F0F2F5 !important;
+  font-family:'Inter',sans-serif !important;
+}
+body.client-portal #view-dashboard aside{
+  background:#FFFFFF !important;
+  border-right:1px solid #E8E8E8 !important;
+  box-shadow:2px 0 8px rgba(0,0,0,.03) !important;
+}
+body.client-portal #view-dashboard main{
+  background:#F0F2F5 !important;
+}
+body.client-portal #view-dashboard header{
+  background:#FFFFFF !important;
+  border-bottom:1px solid #E8E8E8 !important;
+  box-shadow:0 1px 4px rgba(0,0,0,.05) !important;
+}
+body.client-portal #investor-overview .neo-card{
+  background:#FFFFFF !important;
+  border:1px solid #E8E8E8 !important;
+  border-radius:12px !important;
+  box-shadow:0 1px 4px rgba(0,0,0,.04) !important;
+}
+body.client-portal #investor-overview .bg-\[\#070D1A\]{
+  background:linear-gradient(135deg,#1890FF,#096DD9) !important;
+  border-radius:12px !important;
+}
+body.client-portal #investor-overview h2{
+  font-size:22px !important;
+  font-weight:700 !important;
+  color:#262626 !important;
+}
+body.client-portal .sidebar-link.active{
+  background:#E6F7FF !important;
+  color:#1890FF !important;
+  border-right:3px solid #1890FF !important;
+}
+body.client-portal .logout-btn{
+  background:#FF4D4F !important;
+  border-radius:8px !important;
+  box-shadow:0 2px 0 rgba(255,77,79,.2) !important;
+}
+
+/* Client Portal Top Welcome Bar */
+.client-portal-welcome{
+  background:#FFFFFF;
+  border:1px solid #E8E8E8;
+  border-radius:12px;
+  padding:20px 24px;
+  margin-bottom:16px;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:12px;
+  box-shadow:0 1px 4px rgba(0,0,0,.04);
+}
+.client-portal-welcome h3{ margin:0; font-size:20px; font-weight:700; color:#262626; }
+.client-portal-welcome p{ margin:4px 0 0; font-size:13px; color:#8C8C8C; }
+.client-portal-badge{
+  background:#F6FFED;
+  border:1px solid #B7EB8F;
+  color:#52C41A;
+  padding:4px 12px;
+  border-radius:20px;
+  font-size:12px;
+  font-weight:600;
+}
+
+/* ================= ANT DESIGN PRO TEMPLATE - ADMIN ================= */
+body.admin-pro #view-dashboard{
+  background:#F0F2F5 !important;
+  font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif !important;
+}
+body.admin-pro #view-dashboard aside{
+  background:#001529 !important;
+  border-right:none !important;
+  color:#FFFFFF !important;
+}
+body.admin-pro #view-dashboard aside p,
+body.admin-pro #view-dashboard aside span{
+  color:#FFFFFF !important;
+}
+body.admin-pro #view-dashboard aside .bg-\[\#F4F7FF\]{
+  background:#000C17 !important;
+}
+body.admin-pro #adminMenu .sidebar-link{
+  color:rgba(255,255,255,.65) !important;
+  border-radius:6px !important;
+  margin:4px 0 !important;
+}
+body.admin-pro #adminMenu .sidebar-link.active{
+  background:#1890FF !important;
+  color:#FFFFFF !important;
+  border-radius:6px !important;
+}
+body.admin-pro #view-dashboard main{
+  background:#F0F2F5 !important;
+}
+body.admin-pro #view-dashboard header{
+  background:#FFFFFF !important;
+  border-bottom:1px solid #F0F0F0 !important;
+  box-shadow:0 1px 4px rgba(0,21,41,.08) !important;
+  height:64px !important;
+}
+body.admin-pro #view-dashboard header h1{
+  font-size:20px !important;
+  font-weight:600 !important;
+  color:#000000D9 !important;
+}
+body.admin-pro .neo-card{
+  background:#FFFFFF !important;
+  border:1px solid #F0F0F0 !important;
+  border-radius:8px !important;
+  box-shadow:0 1px 2px rgba(0,0,0,.03) !important;
+}
+body.admin-pro .neo-card h2,
+body.admin-pro .neo-card h3{
+  color:#000000D9 !important;
+  font-weight:600 !important;
+}
+body.admin-pro table{
+  border-collapse:collapse !important;
+  width:100% !important;
+}
+body.admin-pro table thead th{
+  background:#FAFAFA !important;
+  color:#000000D9 !important;
+  font-weight:600 !important;
+  border-bottom:1px solid #F0F0F0 !important;
+  padding:12px 16px !important;
+}
+body.admin-pro table tbody td{
+  border-bottom:1px solid #F0F0F0 !important;
+  padding:12px 16px !important;
+}
+body.admin-pro table tbody tr:hover{
+  background:#E6F7FF !important;
+}
+body.admin-pro button.bg-\[\#070D1A\],
+body.admin-pro button.bg-blue-600{
+  background:#1890FF !important;
+  border-radius:6px !important;
+  box-shadow:0 2px 0 rgba(0,0,0,.045) !important;
+}
+body.admin-pro button.bg-emerald-500{
+  background:#52C41A !important;
+  border-radius:6px !important;
+}
+body.admin-pro button.bg-red-500,
+body.admin-pro .logout-btn{
+  background:#FF4D4F !important;
+  border-radius:6px !important;
+}
+body.admin-pro .neo-input{
+  background:#FFFFFF !important;
+  border:1px solid #D9D9D9 !important;
+  border-radius:6px !important;
+}
+body.admin-pro .neo-input:focus{
+  border-color:#1890FF !important;
+  box-shadow:0 0 0 2px rgba(24,144,255,.2) !important;
+}
+
+/* Ant Design Pro Header Badge */
+.ant-pro-tag{
+  background:#E6F7FF;
+  color:#1890FF;
+  border:1px solid #91D5FF;
+  padding:2px 10px;
+  border-radius:4px;
+  font-size:12px;
+  font-weight:600;
+}
+.ant-pro-card-title{
+  font-size:16px;
+  font-weight:600;
+  color:#000000D9;
+  display:flex;
+  align-items:center;
+  gap:8px;
+}
+.ant-pro-card-title::before{
+  content:"";
+  width:3px;
+  height:16px;
+  background:#1890FF;
+  border-radius:2px;
+  display:inline-block;
+}
+</style>
+
+<script>
+// ===== APPLY TEMPLATES AUTOMATICALLY =====
+(function(){
+  function applyTemplates(){
+    var isAdmin = window.currentUser && window.currentUser.role==='admin';
+    // Remove old classes
+    document.body.classList.remove('admin-pro','client-portal');
+    if(isAdmin){
+      document.body.classList.add('admin-pro');
+      // Add Ant Design Pro tag to admin header if not exists
+      var title = document.getElementById('pageTitle');
+      if(title && !document.getElementById('antProBadge')){
+        var badge = document.createElement('span');
+        badge.id='antProBadge';
+        badge.className='ant-pro-tag';
+        badge.style.marginLeft='10px';
+        badge.textContent='ANT DESIGN PRO • ADMIN';
+        title.appendChild(badge);
+      }
+      // Change admin sidebar title
+      var adminMenu = document.getElementById('adminMenu');
+      if(adminMenu && !document.getElementById('antProSidebarTitle')){
+        var div = document.createElement('div');
+        div.id='antProSidebarTitle';
+        div.style.cssText='padding:12px 16px 4px;font-size:11px;letter-spacing:1px;color:rgba(255,255,255,.45);font-weight:600';
+        div.textContent='ANT DESIGN PRO';
+        adminMenu.parentNode.insertBefore(div, adminMenu);
+      }
+    } else if(window.currentUser){
+      document.body.classList.add('client-portal');
+      // Add Client Portal welcome bar to user overview if not exists
+      var ov = document.getElementById('investor-overview');
+      if(ov && !document.getElementById('clientPortalWelcome')){
+        var welcome = document.createElement('div');
+        welcome.id='clientPortalWelcome';
+        welcome.className='client-portal-welcome';
+        welcome.innerHTML='<div><h3>👋 Welcome to Your Client Portal</h3><p>Manage your account, view balance and activity in one place.</p></div><span class="client-portal-badge">● Client Portal • Active</span>';
+        ov.insertBefore(welcome, ov.firstChild);
+      }
+      // Remove admin badge if switching back
+      var b=document.getElementById('antProBadge'); if(b) b.remove();
+    }
+  }
+
+  // Run on load + after login
+  document.addEventListener('DOMContentLoaded', function(){ setTimeout(applyTemplates, 300); });
+  setTimeout(applyTemplates, 500);
+  setTimeout(applyTemplates, 1500);
+
+  // Hook into refreshUI
+  var _oldRefresh = window.refreshUI;
+  if(_oldRefresh){
+    window.refreshUI = function(){
+      _oldRefresh();
+      setTimeout(applyTemplates, 50);
+    };
+  }
+  // Hook into switchView
+  var _oldSwitch = window.switchView;
+  if(_oldSwitch){
+    window.switchView = function(v){
+      _oldSwitch(v);
+      setTimeout(applyTemplates, 100);
+    };
+  }
+  // Expose for manual call
+  window.applyTemplates = applyTemplates;
+})();
+</script>
+<!-- ============ END TEMPLATES ============ -->
+</script>
+<!-- ============ BOTTOM FIRST = REFRESH OVERVIEW, SECOND = LOGOUT (UNCHANGED) ============ -->
+<style>
+/* REFRESH OVERVIEW BUTTON */
+.refresh-overview-btn{
+  display:inline-flex !important;
+  visibility:visible !important;
+  opacity:1 !important;
+  pointer-events:auto !important;
+  background:#070D1A !important;
+  color:#fff !important;
+  font-weight:800 !important;
+  padding:12px 24px !important;
+  border-radius:999px !important;
+  font-size:14px !important;
+  cursor:pointer !important;
+  border:none !important;
+  align-items:center;
+  justify-content:center;
+  gap:6px;
+}
+.refresh-overview-btn:active{ transform:scale(.97); }
+
+/* LOGOUT BUTTON - SECOND ONE - DO NOT CHANGE */
+#investor-overview .logout-btn{
+  display:inline-flex !important;
+  visibility:visible !important;
+  background:#EF4444 !important;
+  color:#fff !important;
+  font-weight:800 !important;
+  padding:12px 24px !important;
+  border-radius:999px !important;
+  font-size:14px !important;
+  cursor:pointer !important;
+  border:none !important;
+}
+</style>
+
+<script>
+(function(){
+  function fixOverviewButtons(){
+    var ov = document.getElementById('investor-overview');
+    if(!ov) return;
+
+    // Find all logout buttons inside User Overview
+    var logouts = ov.querySelectorAll('button[onclick*="doLogout"], .logout-btn');
+    // We want: TOP stays Logout, BOTTOM FIRST becomes Refresh, BOTTOM SECOND stays Logout
+
+    // If there are 2+ logouts, convert the FIRST BOTTOM one to Refresh
+    // Bottom card is the last .neo-card in overview
+    var cards = ov.querySelectorAll('.neo-card');
+    var bottomCard = cards[cards.length - 1];
+
+    if(bottomCard){
+      var btnsInBottom = bottomCard.querySelectorAll('button[onclick*="doLogout"], .logout-btn');
+      // If bottom card has 1 logout, we need to ADD Refresh before it
+      // If bottom card has 2 logouts, convert first to Refresh
+      if(btnsInBottom.length >= 2){
+        var firstBottom = btnsInBottom[0];
+        firstBottom.textContent = '🔄 Refresh Overview';
+        firstBottom.className = 'refresh-overview-btn';
+        firstBottom.setAttribute('onclick', 'refreshOverviewPage()');
+        firstBottom.id = 'refreshOverviewBtn';
+        // Second stays Logout - do not change
+        var secondBottom = btnsInBottom[1];
+        secondBottom.textContent = '🚪 Log Out';
+        secondBottom.className = 'logout-btn';
+        secondBottom.setAttribute('onclick', 'doLogout()');
+        secondBottom.id = 'userLogoutBtnBottom';
+      } else if(btnsInBottom.length === 1){
+        var onlyBtn = btnsInBottom[0];
+        // Create Refresh button BEFORE the Logout button
+        var refreshBtn = document.createElement('button');
+        refreshBtn.textContent = '🔄 Refresh Overview';
+        refreshBtn.className = 'refresh-overview-btn';
+        refreshBtn.id = 'refreshOverviewBtn';
+        refreshBtn.setAttribute('onclick', 'refreshOverviewPage()');
+        onlyBtn.parentNode.insertBefore(refreshBtn, onlyBtn);
+        // Keep the original as Logout - do not change
+        onlyBtn.textContent = '🚪 Log Out';
+        onlyBtn.className = 'logout-btn';
+        onlyBtn.setAttribute('onclick', 'doLogout()');
+        onlyBtn.id = 'userLogoutBtnBottom';
+        // Update bottom card text to match
+        var title = bottomCard.querySelector('p.font-bold');
+        if(title) title.textContent = 'Need latest balance?';
+        var sub = bottomCard.querySelector('p.text-xs');
+        if(sub) sub.textContent = 'Refresh Overview or securely log out';
+      }
+    }
+
+    // Make sure TOP logout stays Logout - do not change
+    var topLogout = document.getElementById('userFirstLogoutBtn') || document.getElementById('firstLogoutInsideOverview');
+    if(topLogout){
+      var topBtn = topLogout.querySelector ? topLogout.querySelector('button') : topLogout;
+      if(topBtn && topBtn.id !== 'refreshOverviewBtn'){
+        topBtn.textContent = '🚪 Log Out';
+        topBtn.className = 'logout-btn';
+        topBtn.setAttribute('onclick', 'doLogout()');
+      }
+    }
+  }
+
+  // Refresh Overview function - reloads balance, transactions, KYC
+  window.refreshOverviewPage = function(){
+    var btn = document.getElementById('refreshOverviewBtn');
+    if(btn) btn.textContent = '⏳ Refreshing...';
+    // Re-run main refresh
+    if(window.refreshUI) window.refreshUI();
+    // Force re-show overview page
+    if(window.showPage) window.showPage('investor-overview', null);
+    setTimeout(function(){
+      if(btn) btn.textContent = '🔄 Refresh Overview';
+      // Small toast
+      var toast = document.createElement('div');
+      toast.textContent = '✅ Overview Refreshed';
+      toast.style.cssText = 'position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#070D1A;color:#fff;padding:12px 20px;border-radius:999px;font-size:13px;font-weight:700;z-index:9999;box-shadow:0 10px 30px rgba(0,0,0,.2)';
+      document.body.appendChild(toast);
+      setTimeout(function(){ toast.remove(); }, 2000);
+    }, 600);
+  };
+
+  document.addEventListener('DOMContentLoaded', function(){
+    setTimeout(fixOverviewButtons, 300);
+    setTimeout(fixOverviewButtons, 1000);
+  });
+  setTimeout(fixOverviewButtons, 500);
+  setTimeout(fixOverviewButtons, 1500);
+
+  var _oldRefresh = window.refreshUI;
+  if(_oldRefresh){
+    window.refreshUI = function(){ _oldRefresh(); setTimeout(fixOverviewButtons, 50); };
+  }
+  window.fixOverviewButtons = fixOverviewButtons;
+})();
+</script>
+<!-- ============ END ============ -->
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SonnexTrade — Advanced Investment Platform</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script><script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>body{font-family:'Inter',sans-serif;background:#F4F7FF;color:#070D1A}.logo-font{font-family:'Plus Jakarta Sans',sans-serif}.neo-card{background:#fff;border:1px solid #E6EBF5;border-radius:22px;box-shadow:0 4px 20px rgba(7,13,26,.04)}.neo-input{background:#F4F7FF;border:1px solid #E6EBF5;border-radius:14px;outline:none;width:100%}.neo-input:focus{border-color:#070D1A;background:#fff}.sidebar-link.active{background:#070D1A;color:#fff!important}.wallet-card.active{border-color:#070D1A!important;background:#070D1A!important;color:#fff!important}.wallet-card.active .sub{color:#BFCDFF!important}.wallet-card.active .addr{background:rgba(255,255,255,.12)!important;color:#fff!important}.modal{display:none}.modal.open{display:flex}.view{display:none}.view.active{display:block}.settings-tab.active{background:#070D1A;color:#fff!important}.auth-only{display:inline-flex}body.is-logged-in .auth-only{display:none!important}.logged-only{display:none!important}body.is-logged-in .logged-only{display:inline-flex!important}body.is-logged-in .logged-block{display:block!important}body.is-logged-in .auth-block{display:none!important}.logged-block{display:none}.toggle{width:48px;height:26px;background:#E6EBF5;border-radius:999px;position:relative;cursor:pointer;flex-shrink:0}.toggle::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;background:#fff;border-radius:50%;transition:.25s}.toggle.on{background:#00C853}.toggle.on::after{left:25px}.ticker{white-space:nowrap;overflow:hidden}.ticker-inner{display:inline-block;animation:scroll 30s linear infinite}@keyframes scroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}</style>
+<script>const APP_URL="https://sonnextradeonline.netlify.app";</script></head><body>
+<!-- LANDING -->
+<div id="view-landing" class="view active">
+<header class="sticky top-0 z-50 bg-white/95 border-b"><div class="max-w-[1280px] mx-auto px-4 lg:px-8 py-3.5 flex justify-between items-center"><a href="#" onclick="goView('landing');return false" class="flex items-center gap-3"><div class="w-10 h-10 bg-[#070D1A] rounded-xl flex items-center justify-center text-white font-black text-xl">↗</div><div><p class="logo-font font-extrabold leading-none text-lg">Sonnex<span style="color:#2A7FFF">Trade</span></p><p class="text-[11px] text-gray-400">Advanced Investment Platform</p></div></a><nav class="hidden lg:flex gap-6 text-sm font-semibold text-gray-600"><a href="#services">Services</a><a href="#plans">Plans</a><a href="#sectors">Sectors</a><a href="#faq">FAQ</a><a href="#support">Support</a></nav><div class="flex gap-2"><button onclick="openAuth('login')" class="auth-only bg-white border font-bold px-5 py-2.5 rounded-full text-sm">🔐 Login</button><button onclick="openAuth('register')" class="auth-only bg-[#070D1A] text-white font-bold px-5 py-2.5 rounded-full text-sm">Sign Up →</button><button onclick="goView('dashboard')" class="logged-only bg-[#070D1A] text-white font-bold px-5 py-2.5 rounded-full text-sm">My Dashboard →</button><button onclick="doLogout()" class="logged-only bg-red-500 text-white font-bold px-5 py-2.5 rounded-full text-sm">Logout</button></div></div><div class="bg-[#070D1A] text-white ticker py-2 text-[13px] font-bold"><div class="ticker-inner" id="ticker"></div></div></header>
+<section class="max-w-[1280px] mx-auto px-4 lg:px-8 pt-8 pb-6 grid lg:grid-cols-2 gap-8 items-center"><div><span class="bg-white border px-3 py-1.5 rounded-full text-xs font-bold">● LIVE • 15,240+ Investors • AI Trading Active</span><div class="auth-block"><h1 class="logo-font text-[42px] lg:text-[58px] font-extrabold leading-[1.04] mt-5">Your Money,<br><span style="color:#2A7FFF">Grows Faster</span><br>With SonnexTrade.</h1><p class="text-gray-500 mt-4">Deposit USDT, BTC or Bank. Invest in verified portfolios. Withdraw anytime. 100% Capital Protection.</p><div class="flex gap-2 mt-6 flex-wrap"><button onclick="openAuth('register')" class="bg-[#070D1A] text-white font-bold px-6 py-4 rounded-full text-sm">Create Free Account →</button><button onclick="openAuth('login')" class="bg-white border font-bold px-6 py-4 rounded-full text-sm">🔐 Login to Account</button></div></div><div class="logged-block"><h1 class="logo-font text-[42px] lg:text-[58px] font-extrabold leading-[1.04] mt-5">Welcome Back.<br><span style="color:#2A7FFF">Your Portfolio</span><br>Is Growing.</h1><p class="text-gray-500 mt-4">You're logged in. Go straight to your Investor Overview.</p><div class="flex gap-2 mt-6 flex-wrap"><button onclick="goView('dashboard')" class="bg-[#070D1A] text-white font-bold px-6 py-4 rounded-full text-sm">Go to My Overview →</button><button onclick="goToDashboardPage('investor-deposit')" class="bg-white border font-bold px-6 py-4 rounded-full text-sm">💰 Deposit Money</button></div></div><div class="flex gap-6 mt-7"><div><p class="font-extrabold text-xl">$200M+</p><p class="text-xs text-gray-400">Assets</p></div><div><p class="font-extrabold text-xl">15,240+</p><p class="text-xs text-gray-400">Investors</p></div><div><p class="font-extrabold text-xl">4.9 ★</p><p class="text-xs text-gray-400">Rating</p></div><div><p class="font-extrabold text-xl">5-30 min</p><p class="text-xs text-gray-400">Payout</p></div></div></div><div class="bg-[#070D1A] text-white rounded-[28px] p-6"><div class="flex justify-between"><p class="text-blue-200 text-sm">Portfolio Balance</p><span class="text-xs bg-emerald-500/20 text-emerald-300 px-3 py-1 rounded-full font-bold">● LIVE</span></div><p class="text-[48px] font-extrabold" id="heroBalance">$24,580.00</p><p class="text-blue-200 text-sm">Available • <span class="text-emerald-300 font-bold">+$3,240.00 profit</span></p><div class="bg-white/5 rounded-2xl p-3 mt-4"><canvas id="heroChart" height="110"></canvas></div><div class="grid grid-cols-3 gap-2 mt-4"><button onclick="goToDashboardPage('investor-deposit')" class="bg-white text-[#070D1A] font-bold py-3.5 rounded-full text-sm">💰 Deposit</button><button onclick="goToDashboardPage('investor-plans')" class="bg-blue-600 font-bold py-3.5 rounded-full text-sm">📈 Invest</button><button onclick="goToDashboardPage('investor-overview');openModal('withdrawModal')" class="bg-white/15 font-bold py-3.5 rounded-full text-sm">⬆️ Withdraw</button></div></div></section>
+<section class="logged-block max-w-[1280px] mx-auto px-4 lg:px-8 pb-4"><div class="neo-card p-6"><div class="flex justify-between flex-wrap gap-3"><div><h2 class="text-xl font-extrabold">👋 Investor Overview — <span id="landingOvName">Investor</span></h2><p class="text-sm text-gray-500">Balance: <b id="landingOvBalance">$0.00</b> • Invested: <b id="landingOvInvested">$0.00</b> • Profit: <b class="text-emerald-600" id="landingOvProfit">$0.00</b></p></div><button onclick="goView('dashboard')" class="bg-[#070D1A] text-white font-bold px-5 py-2.5 rounded-full text-sm">Open Full Dashboard →</button></div></div></section>
+<section id="services" class="max-w-[1280px] mx-auto px-4 lg:px-8 py-6"><div class="text-center"><span class="text-xs font-black tracking-widest text-blue-600">ALL SERVICES</span><h2 class="text-3xl font-extrabold mt-2">Everything You Need In One Platform</h2></div><div class="grid md:grid-cols-3 lg:grid-cols-4 gap-4 mt-6">
+<div class="neo-card p-5"><span class="text-3xl">📊</span><h3 class="font-bold mt-3">Dashboard</h3><p class="text-sm text-gray-500 mt-1">Live balance, profit, history.</p><button onclick="goView('dashboard')" class="text-blue-600 font-bold text-sm mt-3">Open Dashboard →</button></div>
+<div class="neo-card p-5"><span class="text-3xl">💰</span><h3 class="font-bold mt-3">Deposit Money</h3><p class="text-sm text-gray-500 mt-1">USDT, BTC, Bank. Min $50.</p><button onclick="goToDashboardPage('investor-deposit')" class="text-blue-600 font-bold text-sm mt-3">Deposit Now →</button></div>
+<div class="neo-card p-5"><span class="text-3xl">⬆️</span><h3 class="font-bold mt-3">Withdraw</h3><p class="text-sm text-gray-500 mt-1">Min $50. Fast approval.</p><button onclick="goToDashboardPage('investor-overview');openModal('withdrawModal')" class="text-blue-600 font-bold text-sm mt-3">Withdraw →</button></div>
+<div class="neo-card p-5"><span class="text-3xl">📈</span><h3 class="font-bold mt-3">Investment Plans</h3><p class="text-sm text-gray-500 mt-1">Starter to VIP. 12.6% - 144%.</p><button onclick="document.getElementById('plans').scrollIntoView({behavior:'smooth'})" class="text-blue-600 font-bold text-sm mt-3">View Plans →</button></div>
+<div class="neo-card p-5"><span class="text-3xl">🪪</span><h3 class="font-bold mt-3">KYC Verification</h3><p class="text-sm text-gray-500 mt-1">ID + Selfie. 5-30 mins.</p><button onclick="goToDashboardPage('investor-profile')" class="text-blue-600 font-bold text-sm mt-3">Verify Now →</button></div>
+<div class="neo-card p-5"><span class="text-3xl">👛</span><h3 class="font-bold mt-3">Wallet</h3><p class="text-sm text-gray-500 mt-1">Manage balance & addresses.</p><button onclick="goToDashboardPage('investor-wallet')" class="text-blue-600 font-bold text-sm mt-3">Open Wallet →</button></div>
+<div class="neo-card p-5"><span class="text-3xl">👥</span><h3 class="font-bold mt-3">Referral — 10%</h3><p class="text-sm text-gray-500 mt-1">Earn 10% instantly.</p><button onclick="goToDashboardPage('investor-referral')" class="text-blue-600 font-bold text-sm mt-3">Get Link →</button></div>
+<div class="neo-card p-5"><span class="text-3xl">⚙️</span><h3 class="font-bold mt-3">Settings & Security</h3><p class="text-sm text-gray-500 mt-1">Profile, Password, 2FA.</p><button onclick="goToDashboardPage('investor-settings')" class="text-blue-600 font-bold text-sm mt-3">Open Settings →</button></div>
+<div class="neo-card p-5"><span class="text-3xl">🤖</span><h3 class="font-bold mt-3">AI Trading</h3><p class="text-sm text-gray-500 mt-1">Automated + daily payouts.</p><button onclick="goView('dashboard')" class="text-blue-600 font-bold text-sm mt-3">Start AI →</button></div>
+<div class="neo-card p-5"><span class="text-3xl">📜</span><h3 class="font-bold mt-3">Transaction History</h3><p class="text-sm text-gray-500 mt-1">Full audit trail.</p><button onclick="goToDashboardPage('investor-overview')" class="text-blue-600 font-bold text-sm mt-3">View History →</button></div>
+<div class="neo-card p-5"><span class="text-3xl">💬</span><h3 class="font-bold mt-3">24/7 Support</h3><p class="text-sm text-gray-500 mt-1">Live chat, email.</p><button onclick="openModal('supportModal')" class="text-blue-600 font-bold text-sm mt-3">Contact Support →</button></div>
+<div class="neo-card p-5 bg-[#070D1A] text-white"><span class="text-3xl">👑</span><h3 class="font-bold mt-3">VIP Program</h3><p class="text-sm text-blue-200 mt-1">Dedicated manager.</p><button onclick="goToDashboardPage('investor-plans')" class="text-blue-300 font-bold text-sm mt-3">Apply VIP →</button></div>
+</div></section>
+<section id="plans" class="max-w-[1280px] mx-auto px-4 lg:px-8 py-6"><h2 class="text-3xl font-extrabold text-center">Investment Plans</h2><p class="text-center text-gray-500 text-sm mt-1">Pick a plan. Start small, grow big.</p><div class="grid lg:grid-cols-3 gap-4 mt-6"><div class="bg-[#070D1A] text-white rounded-[24px] p-6" id="calculator"><h3 class="text-xl font-extrabold">💡 Profit Calculator</h3><p class="text-blue-200 text-sm">See exact return before you invest.</p><label class="text-xs text-gray-400">AMOUNT (USD)</label><input id="calcAmount" type="number" value="2000" oninput="calcProfit()" class="w-full bg-white/10 border border-white/20 rounded-xl px-4 py-3 mt-1 text-white"><label class="text-xs text-gray-400">PLAN</label><select id="calcPlan" onchange="calcProfit()" class="w-full bg-white/10 border border-white/20 rounded-xl px-4 py-3 mt-1 text-white"><option value="12.6" style="color:#000">Starter • 12.6% in 7 Days</option><option value="25" selected style="color:#000">Growth • 25% in 10 Days</option><option value="38.4" style="color:#000">Premium • 38.4% in 12 Days</option><option value="144" style="color:#000">VIP • 144% in 30 Days</option></select><div class="bg-white text-[#070D1A] rounded-2xl p-4 mt-4 text-center"><p class="text-xs font-bold text-gray-400">TOTAL RETURN</p><p class="text-3xl font-extrabold" id="calcTotal">$2,500.00</p><p class="font-bold text-emerald-600" id="calcProfit">Profit: +$500.00</p></div><button onclick="goToDashboardPage('investor-plans')" class="w-full bg-white text-[#070D1A] font-bold py-3.5 rounded-full mt-4 text-sm">Invest This Amount →</button></div><div class="lg:col-span-2 grid md:grid-cols-2 xl:grid-cols-3 gap-4" id="landingPlans"></div></div><div class="neo-card p-5 mt-4 max-w-[520px] mx-auto text-center border-2 !border-yellow-400"><span class="text-[11px] bg-yellow-400 font-black px-3 py-1 rounded-full">👑 VIP INSTITUTIONAL</span><h3 class="font-bold mt-2">VIP Portfolio — $10,000+</h3><p class="text-3xl font-extrabold">144% <span class="text-sm font-medium text-gray-400">in 30 Days • 4.8% Daily</span></p><button onclick="goToDashboardPage('investor-plans')" class="w-full bg-[#070D1A] text-white font-bold py-3.5 rounded-full mt-3 text-sm">Apply for VIP →</button></div></section>
+<section id="sectors" class="max-w-[1280px] mx-auto px-4 lg:px-8 py-6"><h2 class="text-2xl font-extrabold text-center">Premium Investment Sectors</h2><div class="grid md:grid-cols-2 lg:grid-cols-4 gap-4 mt-6"><div class="neo-card overflow-hidden"><img src="https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=800&q=80" class="h-36 w-full object-cover"><div class="p-4"><h3 class="font-bold">🛢️ Oil & Gas</h3><p class="text-sm text-gray-500 mt-1">Energy infrastructure, futures.</p><button onclick="goToDashboardPage('investor-plans')" class="text-blue-600 font-bold text-sm mt-2">Invest →</button></div></div><div class="neo-card overflow-hidden"><img src="https://images.unsplash.com/photo-1581091226825-a6a2a5aee158?auto=format&fit=crop&w=800&q=80" class="h-36 w-full object-cover"><div class="p-4"><h3 class="font-bold">⛏️ Mining</h3><p class="text-sm text-gray-500 mt-1">Gold, Copper, Lithium.</p><button onclick="goToDashboardPage('investor-plans')" class="text-blue-600 font-bold text-sm mt-2">Invest →</button></div></div><div class="neo-card overflow-hidden"><img src="https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=800&q=80" class="h-36 w-full object-cover"><div class="p-4"><h3 class="font-bold">🌾 Agriculture</h3><p class="text-sm text-gray-500 mt-1">Farmland, crops.</p><button onclick="goToDashboardPage('investor-plans')" class="text-blue-600 font-bold text-sm mt-2">Invest →</button></div></div><div class="neo-card overflow-hidden"><img src="https://images.unsplash.com/photo-1554224155-6726b3ff858f?auto=format&fit=crop&w=800&q=80" class="h-36 w-full object-cover"><div class="p-4"><h3 class="font-bold">🏛️ Gov Bonds</h3><p class="text-sm text-gray-500 mt-1">Treasury, fixed income.</p><button onclick="goToDashboardPage('investor-plans')" class="text-blue-600 font-bold text-sm mt-2">Invest →</button></div></div></div></section>
+<section class="max-w-[1280px] mx-auto px-4 lg:px-8 py-6 grid lg:grid-cols-2 gap-6"><div><h2 class="text-2xl font-extrabold">Start in 4 Steps</h2><div class="space-y-3 mt-4"><div class="neo-card p-4 flex gap-4"><span class="w-10 h-10 bg-[#070D1A] text-white rounded-full flex items-center justify-center font-black shrink-0">1</span><div><b>Create Account</b><p class="text-sm text-gray-500">Sign up in 60 seconds.</p><button onclick="openAuth('register')" class="auth-only text-blue-600 font-bold text-sm">Sign Up →</button><button onclick="goView('dashboard')" class="logged-only text-blue-600 font-bold text-sm">You're In ✓ →</button></div></div><div class="neo-card p-4 flex gap-4"><span class="w-10 h-10 bg-[#070D1A] text-white rounded-full flex items-center justify-center font-black shrink-0">2</span><div><b>Verify KYC</b><p class="text-sm text-gray-500">ID + Selfie • 5-30 mins.</p><button onclick="goToDashboardPage('investor-profile')" class="text-blue-600 font-bold text-sm">Verify Now →</button></div></div><div class="neo-card p-4 flex gap-4"><span class="w-10 h-10 bg-[#070D1A] text-white rounded-full flex items-center justify-center font-black shrink-0">3</span><div><b>Deposit & Invest</b><p class="text-sm text-gray-500">USDT / BTC / Bank • Choose plan.</p><button onclick="goToDashboardPage('investor-deposit')" class="text-blue-600 font-bold text-sm">Deposit →</button></div></div><div class="neo-card p-4 flex gap-4"><span class="w-10 h-10 bg-emerald-500 text-white rounded-full flex items-center justify-center font-black shrink-0">4</span><div><b>Withdraw Profit</b><p class="text-sm text-gray-500">Daily profit • Withdraw anytime min $50.</p><button onclick="goToDashboardPage('investor-overview');openModal('withdrawModal')" class="text-blue-600 font-bold text-sm">Withdraw →</button></div></div></div><div class="neo-card p-5 mt-4" id="support"><h3 class="font-bold">💬 Support Center</h3><p class="text-sm text-gray-500 mt-1">Need help? Replies in 2-5 minutes.</p><div class="grid grid-cols-3 gap-2 mt-3 text-center text-xs font-bold"><button onclick="openModal('supportModal')" class="bg-[#F4F7FF] py-3 rounded-xl">💬 Live Chat</button><button onclick="openModal('supportModal')" class="bg-[#F4F7FF] py-3 rounded-xl">📧 Email</button><button onclick="openModal('supportModal')" class="bg-[#F4F7FF] py-3 rounded-xl">❓ Help Center</button></div></div></div><div><h2 class="text-2xl font-extrabold">Trusted By Investors</h2><div class="grid sm:grid-cols-2 gap-3 mt-4"><div class="neo-card p-4"><p class="text-yellow-500">★★★★★</p><p class="text-sm mt-1">"Deposited $2,000 Growth. Got $2,500 in 10 days."</p><p class="text-xs font-bold mt-2">Michael O. — Lagos • $2,500</p></div><div class="neo-card p-4"><p class="text-yellow-500">★★★★★</p><p class="text-sm mt-1">"KYC fast, support 2 mins. Referral bonus weekly."</p><p class="text-xs font-bold mt-2">Sarah A. — Abuja • $8,400</p></div><div class="neo-card p-4"><p class="text-yellow-500">★★★★★</p><p class="text-sm mt-1">"Started $300 Starter. Now VIP."</p><p class="text-xs font-bold mt-2">David K. — Accra • $14,400</p></div><div class="neo-card p-4"><p class="text-yellow-500">★★★★★</p><p class="text-sm mt-1">"Bank deposit approved same day."</p><p class="text-xs font-bold mt-2">Amara N. — Enugu • $378</p></div></div><div class="neo-card p-5 mt-4" id="faq"><h3 class="font-bold mb-3">FAQ</h3><div class="space-y-2 text-sm"><details class="bg-[#F4F7FF] rounded-xl p-3"><summary class="font-bold cursor-pointer">How do I deposit?</summary><p class="text-gray-500 mt-1">Login → Deposit → USDT/BTC/Bank → Send → Submit TXID → Admin approves.</p></details><details class="bg-[#F4F7FF] rounded-xl p-3"><summary class="font-bold cursor-pointer">Minimum deposit / withdrawal?</summary><p class="text-gray-500 mt-1">Deposit: $50 USDT/BTC, $100 Bank. Withdrawal: $50. Plans: $300+.</p></details><details class="bg-[#F4F7FF] rounded-xl p-3"><summary class="font-bold cursor-pointer">Is capital safe?</summary><p class="text-gray-500 mt-1">Yes. 100% Capital Protection on all plans.</p></details></div></div></div></section>
+<section class="max-w-[1280px] mx-auto px-4 lg:px-8 pb-10"><div class="auth-block bg-[#070D1A] text-white rounded-[28px] p-8 text-center"><h3 class="text-2xl font-extrabold">Advance With Confidence</h3><p class="text-blue-200 text-sm mt-1">Join 15,240+ investors today.</p><div class="flex gap-2 justify-center mt-5 flex-wrap"><button onclick="openAuth('register')" class="bg-white text-[#070D1A] font-bold px-6 py-3.5 rounded-full text-sm">Create Free Account →</button><button onclick="openAuth('login')" class="border border-white/30 font-bold px-6 py-3.5 rounded-full text-sm">🔐 Login</button></div></div><div class="logged-block bg-[#070D1A] text-white rounded-[28px] p-8 text-center"><h3 class="text-2xl font-extrabold">You're Already In ✅</h3><p class="text-blue-200 text-sm mt-1">Go to your Overview.</p><div class="flex gap-2 justify-center mt-5 flex-wrap"><button onclick="goView('dashboard')" class="bg-white text-[#070D1A] font-bold px-6 py-3.5 rounded-full text-sm">Go to My Overview →</button></div></div></section>
+<footer class="max-w-[1280px] mx-auto px-4 lg:px-8 py-8 text-center text-sm text-gray-400 border-t"><p class="font-bold text-[#070D1A]">SonnexTrade © 2026 • Advanced Investment Platform</p><p class="mt-1"><button onclick="openAuth('login')" class="auth-only underline font-bold text-[#070D1A]">Login</button><span class="auth-only"> • </span><button onclick="openAuth('register')" class="auth-only underline font-bold text-[#070D1A]">Sign Up</button><button onclick="goView('dashboard')" class="logged-only underline font-bold text-[#070D1A]">My Dashboard</button> • <button onclick="openModal('supportModal')" class="underline font-bold text-[#070D1A]">Support</button></p><p class="text-xs mt-2">Official App: https://sonnextradeonline.netlify.app</p></footer></div>
+<!-- AUTH -->
+<div id="view-auth" class="view min-h-screen flex items-center justify-center p-4 bg-[#F4F7FF]"><div class="bg-white rounded-[28px] shadow-2xl max-w-md w-full p-8 border"><div class="flex items-center gap-3"><div class="w-11 h-11 bg-[#070D1A] rounded-2xl flex items-center justify-center text-white font-black text-xl">↗</div><div><p class="logo-font font-extrabold text-lg leading-none">SonnexTrade</p><p class="text-xs text-gray-400">sonnextradeonline.netlify.app</p></div><span class="ml-auto text-[11px] bg-emerald-50 text-emerald-600 px-2.5 py-1 rounded-full font-bold">● LIVE</span></div><h2 class="text-[26px] font-extrabold mt-6 leading-tight">Welcome 👋<br><span class="text-gray-400 font-bold text-lg">Your money, simplified.</span></h2><div class="grid grid-cols-2 gap-2 mt-5 bg-[#F4F7FF] p-1.5 rounded-2xl text-sm font-bold"><button id="tabLogin" onclick="setAuthTab('login')" class="py-2.5 rounded-xl bg-[#070D1A] text-white">Log in</button><button id="tabRegister" onclick="setAuthTab('register')" class="py-2.5 rounded-xl">Sign up</button></div><div id="registerFields" class="hidden"><input id="regName" placeholder="Full name" class="neo-input px-4 py-3.5 mt-4 text-sm"><input id="regEmail" placeholder="Email address" class="neo-input px-4 py-3.5 mt-3 text-sm"><input id="regPass" type="password" placeholder="Create password" class="neo-input px-4 py-3.5 mt-3 text-sm"><input id="regPhone" placeholder="Phone (optional)" class="neo-input px-4 py-3.5 mt-3 text-sm"><input id="regReferral" placeholder="Referral code (optional)" class="neo-input px-4 py-3.5 mt-3 text-sm"></div><div id="loginFields"><input id="loginEmail" placeholder="Email address" class="neo-input px-4 py-3.5 mt-4 text-sm"><input id="loginPass" type="password" placeholder="Password" class="neo-input px-4 py-3.5 mt-3 text-sm"><p class="text-right text-xs text-gray-500 mt-2">Forgot password?</p></div><button onclick="handleAuth()" class="w-full bg-[#070D1A] text-white font-bold py-4 rounded-full text-sm mt-5">Continue to Dashboard →</button><button onclick="goView('landing')" class="block w-full text-center text-xs text-gray-400 mt-3 underline">← Back to Home</button><div class="bg-[#F4F7FF] rounded-2xl p-3 mt-4 text-xs text-center text-gray-500">🔒 Secure • New users start at $0.00 • After login you go to Dashboard</div></div></div>
+<!-- DASHBOARD -->
+<div id="view-dashboard" class="view"><div class="flex">
+<aside class="hidden lg:flex w-[272px] fixed h-screen flex-col p-5 bg-white border-r z-20"><div class="flex items-center gap-3"><div class="w-10 h-10 bg-[#070D1A] rounded-xl flex items-center justify-center text-white font-black">↗</div><div><p class="logo-font font-extrabold leading-none">SonnexTrade</p><p class="text-[11px] text-gray-400">Advanced Platform</p></div></div><div class="bg-[#F4F7FF] p-1.5 rounded-2xl grid grid-cols-2 mt-6 text-sm font-bold"><button id="btnInvestorView" onclick="switchView('investor')" class="py-2.5 rounded-xl bg-[#070D1A] text-white">Investor</button><button id="btnAdminView" onclick="switchView('admin')" class="py-2.5 rounded-xl">Admin</button></div>
+<div id="investorMenu" class="space-y-1 text-[14px] font-medium mt-6"><button onclick="showPage('investor-overview',this)" class="sidebar-link active w-full text-left px-4 py-3 rounded-2xl flex gap-3 items-center"><span>🏠</span> Overview</button><button onclick="showPage('investor-deposit',this)" class="sidebar-link w-full text-left px-4 py-3 rounded-2xl flex gap-3 items-center"><span>💰</span> Deposit</button><button onclick="showPage('investor-plans',this)" class="sidebar-link w-full text-left px-4 py-3 rounded-2xl flex gap-3 items-center"><span>📈</span> Investments</button><button onclick="showPage('investor-wallet',this)" class="sidebar-link w-full text-left px-4 py-3 rounded-2xl flex gap-3 items-center"><span>👛</span> Wallet</button><button onclick="showPage('investor-referral',this)" class="sidebar-link w-full text-left px-4 py-3 rounded-2xl flex gap-3 items-center"><span>👥</span> Referral</button><button onclick="showPage('investor-profile',this)" class="sidebar-link w-full text-left px-4 py-3 rounded-2xl flex gap-3 items-center"><span>🪪</span> KYC Verification</button><button onclick="showPage('investor-settings',this)" class="sidebar-link w-full text-left px-4 py-3 rounded-2xl flex gap-3 items-center"><span>⚙️</span> Settings</button><button onclick="openModal('supportModal')" class="sidebar-link w-full text-left px-4 py-3 rounded-2xl flex gap-3 items-center"><span>💬</span> Support</button></div>
+<div id="adminMenu" class="space-y-1 text-[14px] font-medium mt-6 hidden"><button onclick="showPage('admin-overview',this)" class="sidebar-link active w-full text-left px-4 py-3 rounded-2xl flex gap-3 items-center"><span>📊</span> Admin Home</button><button onclick="showPage('admin-users',this)" class="sidebar-link w-full text-left px-4 py-3 rounded-2xl flex gap-3 items-center"><span>👥</span> Users & KYC</button><button onclick="showPage('admin-credit',this)" class="sidebar-link w-full text-left px-4 py-3 rounded-2xl flex gap-3 items-center"><span>💳</span> Credit / Debit</button><button onclick="showPage('admin-wallets',this)" class="sidebar-link w-full text-left px-4 py-3 rounded-2xl flex gap-3 items-center"><span>🏦</span> Deposit Wallets</button><button onclick="showPage('admin-deposits',this)" class="sidebar-link w-full text-left px-4 py-3 rounded-2xl flex gap-3 items-center"><span>📥</span> Deposits</button><button onclick="showPage('admin-withdrawals',this)" class="sidebar-link w-full text-left px-4 py-3 rounded-2xl flex gap-3 items-center"><span>⬆️</span> Withdrawals</button><button onclick="showPage('admin-settings',this)" class="sidebar-link w-full text-left px-4 py-3 rounded-2xl flex gap-3 items-center"><span>⚙️</span> Platform Settings</button><button onclick="showPage('admin-logs',this)" class="sidebar-link w-full text-left px-4 py-3 rounded-2xl flex gap-3 items-center"><span>📜</span> Audit Logs</button></div>
+<div class="mt-auto space-y-2"><div class="neo-card p-4 !rounded-2xl"><div class="flex items-center gap-3"><img src="https://i.pravatar.cc/100?img=12" class="w-10 h-10 rounded-full"><div><p class="font-bold text-sm" id="currentUserLabel">Guest</p><p class="text-xs text-gray-400" id="sidebarKycStatus">KYC: Not Verified</p></div><span class="ml-auto w-2.5 h-2.5 bg-emerald-500 rounded-full"></span></div></div><button onclick="doLogout()" class="w-full bg-red-500 text-white font-bold py-3.5 rounded-full text-sm">🚪 Log Out</button></div></aside>
+<main class="flex-1 lg:ml-[272px]"><header class="sticky top-0 z-10 bg-[#F4F7FF]/90 backdrop-blur px-4 lg:px-8 py-4 flex justify-between items-center"><div><h1 id="pageTitle" class="logo-font font-extrabold text-xl">Investor Overview</h1><p class="text-xs text-gray-500">Welcome, <span id="welcomeName" class="font-bold">Guest</span> • <span id="headerKyc" class="text-amber-600 font-bold">KYC: Not Verified</span></p></div><div class="flex gap-2 items-center flex-wrap"><button onclick="showPage('investor-deposit',null)" class="bg-emerald-500 text-white font-bold px-4 py-2.5 rounded-full text-sm">+ Deposit</button><button onclick="openModal('investModal')" class="bg-[#070D1A] text-white font-bold px-4 py-2.5 rounded-full text-sm">Invest</button><button onclick="openModal('withdrawModal')" class="bg-white border font-bold px-4 py-2.5 rounded-full text-sm">Withdraw</button><button onclick="showPage('investor-settings',null)" class="w-10 h-10 bg-white border rounded-full flex items-center justify-center">⚙️</button><div class="w-10 h-10 bg-[#070D1A] rounded-full flex items-center justify-center text-white font-bold" id="avatarLetter">M</div></div></header>
+<div class="lg:hidden px-4 pt-4"><div class="bg-white border rounded-[20px] p-4 flex items-center justify-between"><div><p class="font-bold text-sm">Logged in as <span id="mobileUserName">Guest</span></p><p class="text-xs text-gray-400">Tap to securely log out</p></div><button onclick="doLogout()" class="bg-red-500 text-white font-bold px-5 py-2.5 rounded-full text-sm">🚪 Log Out</button></div></div>
+<div class="p-4 lg:p-8 max-w-[1200px] mx-auto">
+<section id="investor-overview" class="page"><div class="bg-[#070D1A] text-white rounded-[28px] p-6 lg:p-7"><div class="flex justify-between"><p class="text-blue-200 text-sm">Total Balance</p><p class="text-xs bg-white/15 px-3 py-1.5 rounded-full">● SONNEX •••• 4021</p></div><p class="text-[42px] lg:text-[52px] font-extrabold mt-2" id="uiBalance">$0.00</p><p class="text-blue-200 text-sm">Available • <span class="text-emerald-300 font-bold" id="uiProfitMini">+$0.00 profit</span></p><div class="flex gap-2 mt-6 flex-wrap"><button onclick="showPage('investor-deposit',null)" class="flex-1 bg-white text-[#070D1A] font-bold py-3.5 rounded-full text-sm">Deposit Money</button><button onclick="openModal('investModal')" class="flex-1 bg-white/15 font-bold py-3.5 rounded-full text-sm">Invest</button><button onclick="openModal('withdrawModal')" class="flex-1 bg-white/15 font-bold py-3.5 rounded-full text-sm">Withdraw</button></div></div><div id="kycBanner" class="bg-amber-50 border rounded-[20px] p-4 mt-4 flex justify-between gap-4 items-center"><div><p class="font-bold text-sm">🪪 Verify Your Identity (KYC)</p><p class="text-xs text-gray-500">Complete KYC to unlock higher limits.</p></div><button onclick="showPage('investor-profile',null)" class="bg-[#070D1A] text-white px-4 py-2.5 rounded-full text-xs font-bold">Verify Now →</button></div><div id="emptyBanner" class="bg-amber-50 border rounded-[20px] p-4 mt-4 flex justify-between gap-4 items-center"><div><p class="font-bold text-sm">👋 Your account is new</p><p class="text-xs text-gray-500">Deposit to activate your wallet.</p></div><button onclick="showPage('investor-deposit',null)" class="bg-[#070D1A] text-white px-4 py-2.5 rounded-full text-xs font-bold">Deposit Now →</button></div><div class="grid grid-cols-3 gap-3 mt-4"><div class="neo-card p-4 text-center"><p class="text-[11px] text-gray-400">INVESTED</p><p class="font-extrabold text-lg mt-1" id="uiInvested">$0.00</p></div><div class="neo-card p-4 text-center"><p class="text-[11px] text-gray-400">PROFIT</p><p class="font-extrabold text-lg mt-1 text-emerald-600" id="uiProfit">$0.00</p></div><div class="neo-card p-4 text-center"><p class="text-[11px] text-gray-400">REFERRAL</p><p class="font-extrabold text-lg mt-1" id="uiReferral">$0.00</p></div></div><div class="grid grid-cols-4 gap-3 mt-4 text-center text-[11px] font-bold"><button onclick="showPage('investor-deposit',null)" class="neo-card p-4">⬇️<br>Deposit</button><button onclick="openModal('withdrawModal')" class="neo-card p-4">⬆️<br>Withdraw</button><button onclick="showPage('investor-plans',null)" class="neo-card p-4">📈<br>Invest</button><button onclick="showPage('investor-settings',null)" class="neo-card p-4">⚙️<br>Settings</button></div><div class="neo-card p-5 mt-4"><h3 class="font-bold">Recent Activity</h3><div id="txList" class="mt-3"><p class="text-sm text-gray-500 text-center py-6">No transactions yet</p></div></div><div class="neo-card p-5 mt-4 flex justify-between flex-wrap gap-3"><div><p class="font-bold">Done for now?</p><p class="text-xs text-gray-400">Securely log out</p></div><button onclick="doLogout()" class="bg-red-500 text-white font-bold px-6 py-3 rounded-full text-sm">🚪 Log Out</button></div></section>
+<section id="investor-deposit" class="page hidden"><h2 class="text-2xl font-extrabold">Deposit Money</h2><p class="text-gray-500 text-sm mt-1 mb-5">Choose method, send to company wallet, submit proof.</p><div class="grid md:grid-cols-3 gap-4" id="depositOptions"></div><div id="depositDetail" class="neo-card p-6 mt-5 hidden"><div class="flex justify-between"><div><h3 class="font-bold text-lg" id="depTitle">USDT (TRC20)</h3><p class="text-xs text-gray-400" id="depNetwork">Network: TRC20</p></div><span class="bg-emerald-50 text-emerald-600 text-xs px-3 py-1.5 rounded-full font-bold">● Active</span></div><div class="bg-[#F4F7FF] border border-dashed rounded-2xl p-4 mt-4"><p class="text-[11px] text-gray-400 font-bold">COMPANY WALLET ADDRESS</p><div class="flex gap-2 mt-2"><input id="depAddress" readonly class="flex-1 bg-transparent font-mono text-sm font-bold break-all"><button onclick="copyDepositAddress()" class="bg-[#070D1A] text-white font-bold px-4 py-2.5 rounded-full text-xs">Copy</button></div><p class="text-xs text-gray-500 mt-2">⚠️ Only send <span id="depCoin2" class="font-bold">USDT</span> on <span id="depNetwork2" class="font-bold">TRC20</span>.</p></div><div class="grid md:grid-cols-2 gap-4 mt-4"><input id="depAmount" type="number" placeholder="Amount you sent e.g. 500" class="neo-input px-4 py-3.5 text-sm"><input id="depTxid" placeholder="Paste TXID / Reference" class="neo-input px-4 py-3.5 text-sm"></div><button onclick="submitDeposit()" class="w-full bg-[#070D1A] text-white font-bold py-4 rounded-full text-sm mt-5">I Have Sent The Money — Submit For Approval →</button></div><div class="neo-card p-5 mt-4"><h3 class="font-bold mb-2">My Deposits</h3><div id="myDepositsList"><p class="text-sm text-gray-400">No deposits yet.</p></div></div></section>
+<section id="investor-plans" class="page hidden"><h2 class="text-2xl font-extrabold mb-1">Investment Plans</h2><p class="text-gray-500 text-sm mb-5">Balance must cover amount.</p><div class="grid md:grid-cols-2 xl:grid-cols-4 gap-4" id="plansGrid"></div><div class="neo-card p-5 mt-4"><h3 class="font-bold">My Active Investments</h3><div id="myInvestmentsList" class="mt-2 text-sm text-gray-500">No active investments yet.</div></div></section>
+<section id="investor-wallet" class="page hidden"><h2 class="text-2xl font-extrabold mb-4">Wallet</h2><div class="neo-card p-6"><p class="text-sm text-gray-400">Available Balance</p><p class="text-4xl font-extrabold" id="uiBalance2">$0.00</p><div class="grid grid-cols-2 gap-2 mt-5"><button onclick="showPage('investor-deposit',null)" class="bg-[#070D1A] text-white font-bold py-4 rounded-full text-sm">Deposit</button><button onclick="openModal('withdrawModal')" class="bg-white border font-bold py-4 rounded-full text-sm">Withdraw</button></div><div class="mt-5"><h3 class="font-bold mb-2">Full Transaction History</h3><div id="walletTxList" class="text-sm"></div></div></div></section>
+<section id="investor-referral" class="page hidden"><h2 class="text-2xl font-extrabold mb-1">Referral Program — Earn 10%</h2><p class="text-gray-500 text-sm mb-5">Share your link. Earn 10% instantly.</p><div class="neo-card p-6"><p class="text-xs text-gray-400 font-bold">YOUR REFERRAL LINK</p><div class="flex gap-2 mt-2"><input id="referralLink" readonly class="flex-1 bg-[#F4F7FF] rounded-xl px-4 py-3 font-mono text-sm"><button onclick="copyReferral()" class="bg-[#070D1A] text-white font-bold px-5 py-3 rounded-full text-sm">Copy</button></div><div class="grid grid-cols-3 gap-3 mt-4 text-center"><div class="bg-[#F4F7FF] rounded-2xl p-4"><p class="text-xs text-gray-400">EARNED</p><p class="font-extrabold text-lg" id="refEarned">$0.00</p></div><div class="bg-[#F4F7FF] rounded-2xl p-4"><p class="text-xs text-gray-400">REFERRALS</p><p class="font-extrabold text-lg" id="refCount">0</p></div><div class="bg-[#F4F7FF] rounded-2xl p-4"><p class="text-xs text-gray-400">RATE</p><p class="font-extrabold text-lg">10%</p></div></div><button onclick="shareReferral()" class="w-full bg-emerald-500 text-white font-bold py-4 rounded-full mt-4 text-sm">📤 Share My Link</button></div></section>
+<section id="investor-profile" class="page hidden"><h2 class="text-2xl font-extrabold mb-1">KYC Verification</h2><p class="text-gray-500 text-sm mb-5">Verify identity to unlock full withdrawals.</p><div class="neo-card p-5 mb-4 flex justify-between items-center flex-wrap gap-3"><div><p class="font-bold" id="kycStatusTitle">KYC: Not Verified</p><p class="text-xs text-gray-400" id="kycStatusDesc">Complete form below.</p></div><span id="kycStatusBadge" class="bg-amber-50 text-amber-700 px-4 py-2 rounded-full text-xs font-bold">NOT VERIFIED</span></div><form id="kycForm" onsubmit="submitKYC(event)" class="neo-card p-6 space-y-4"><h3 class="font-bold">Step 1 — Personal Information</h3><div class="grid md:grid-cols-2 gap-4"><input id="kycFullName" placeholder="Full Legal Name *" class="neo-input px-4 py-3.5 text-sm" required><input id="kycDob" type="date" class="neo-input px-4 py-3.5 text-sm" required><input id="kycPhone" placeholder="Phone *" class="neo-input px-4 py-3.5 text-sm" required><select id="kycCountry" class="neo-input px-4 py-3.5 text-sm"><option>Nigeria</option><option>Ghana</option><option>Kenya</option><option>South Africa</option><option>United States</option><option>United Kingdom</option><option>Canada</option><option>India</option><option>Other</option></select><input id="kycAddress" placeholder="Home Address *" class="neo-input px-4 py-3.5 text-sm md:col-span-2" required></div><h3 class="font-bold">Step 2 — ID Document</h3><div class="grid md:grid-cols-2 gap-4"><select id="kycIdType" class="neo-input px-4 py-3.5 text-sm"><option>National ID (NIN)</option><option>International Passport</option><option>Driver's License</option><option>Voter's Card</option></select><input id="kycIdNumber" placeholder="ID Number *" class="neo-input px-4 py-3.5 text-sm" required><div><label class="text-xs text-gray-500">Front of ID *</label><input id="kycFront" type="file" accept="image/*" onchange="previewKYC(this,'kycFrontPreview')" class="neo-input px-4 py-3 mt-1 text-sm"><img id="kycFrontPreview" class="w-full h-32 object-cover rounded-2xl mt-2 hidden border"></div><div><label class="text-xs text-gray-500">Back of ID *</label><input id="kycBack" type="file" accept="image/*" onchange="previewKYC(this,'kycBackPreview')" class="neo-input px-4 py-3 mt-1 text-sm"><img id="kycBackPreview" class="w-full h-32 object-cover rounded-2xl mt-2 hidden border"></div></div><h3 class="font-bold">Step 3 — Selfie</h3><div><label class="text-xs text-gray-500">Selfie Holding ID *</label><input id="kycSelfie" type="file" accept="image/*" onchange="previewKYC(this,'kycSelfiePreview')" class="neo-input px-4 py-3 mt-1 text-sm"><img id="kycSelfiePreview" class="w-full h-40 object-cover rounded-2xl mt-2 hidden border"></div><label class="flex gap-2 text-xs text-gray-500"><input type="checkbox" required> I confirm all information is true.</label><button type="submit" class="w-full bg-[#070D1A] text-white font-bold py-4 rounded-full text-sm">Submit KYC For Review →</button></form><div class="neo-card p-6 mt-4"><p class="font-bold text-sm">Account Info</p><p class="text-sm mt-2">Name: <b id="profileName">-</b></p><p class="text-sm mt-1">Email: <b id="profileEmail">-</b></p><button onclick="doLogout()" class="w-full bg-red-500 text-white font-bold py-4 rounded-full mt-4 text-sm">🚪 Log Out</button></div></section>
+<section id="investor-settings" class="page hidden"><h2 class="text-2xl font-extrabold mb-1">Settings</h2><p class="text-gray-500 text-sm mb-5">Manage profile, security, notifications, wallet & preferences.</p><div class="flex gap-2 flex-wrap mb-4"><button onclick="showSettingsTab('profile',this)" class="settings-tab active bg-white border font-bold px-5 py-2.5 rounded-full text-sm">👤 Profile</button><button onclick="showSettingsTab('security',this)" class="settings-tab bg-white border font-bold px-5 py-2.5 rounded-full text-sm">🔒 Security</button><button onclick="showSettingsTab('notifications',this)" class="settings-tab bg-white border font-bold px-5 py-2.5 rounded-full text-sm">🔔 Notifications</button><button onclick="showSettingsTab('wallet',this)" class="settings-tab bg-white border font-bold px-5 py-2.5 rounded-full text-sm">👛 Wallet</button><button onclick="showSettingsTab('preferences',this)" class="settings-tab bg-white border font-bold px-5 py-2.5 rounded-full text-sm">⚙️ Preferences</button><button onclick="showSettingsTab('support',this)" class="settings-tab bg-white border font-bold px-5 py-2.5 rounded-full text-sm">💬 Support</button></div>
+<div id="set-profile" class="settings-page neo-card p-6"><h3 class="font-bold text-lg">👤 Profile Settings</h3><div class="grid md:grid-cols-2 gap-4 mt-4"><div><label class="text-xs text-gray-500">Full Name</label><input id="setName" class="neo-input px-4 py-3.5 mt-1 text-sm"></div><div><label class="text-xs text-gray-500">Email (cannot change)</label><input id="setEmail" readonly class="neo-input px-4 py-3.5 mt-1 text-sm bg-gray-100"></div><div><label class="text-xs text-gray-500">Phone Number</label><input id="setPhone" placeholder="+234 ..." class="neo-input px-4 py-3.5 mt-1 text-sm"></div><div><label class="text-xs text-gray-500">Country</label><select id="setCountry" class="neo-input px-4 py-3.5 mt-1 text-sm"><option>Nigeria</option><option>Ghana</option><option>Kenya</option><option>South Africa</option><option>United States</option><option>United Kingdom</option><option>Canada</option><option>India</option><option>Other</option></select></div><div class="md:col-span-2"><label class="text-xs text-gray-500">Home Address</label><input id="setAddress" placeholder="Street, City, State" class="neo-input px-4 py-3.5 mt-1 text-sm"></div></div><button onclick="saveProfileSettings()" class="w-full bg-[#070D1A] text-white font-bold py-4 rounded-full mt-5 text-sm">💾 Save Profile Settings</button></div>
+<div id="set-security" class="settings-page neo-card p-6 hidden"><h3 class="font-bold text-lg">🔒 Security Settings</h3><div class="space-y-4 mt-4"><div><label class="text-xs text-gray-500">Current Password</label><input id="secOldPass" type="password" placeholder="Current password" class="neo-input px-4 py-3.5 mt-1 text-sm"></div><div class="grid md:grid-cols-2 gap-4"><div><label class="text-xs text-gray-500">New Password</label><input id="secNewPass" type="password" placeholder="New password" class="neo-input px-4 py-3.5 mt-1 text-sm"></div><div><label class="text-xs text-gray-500">Confirm New Password</label><input id="secConfirmPass" type="password" placeholder="Confirm" class="neo-input px-4 py-3.5 mt-1 text-sm"></div></div><button onclick="changePassword()" class="w-full bg-[#070D1A] text-white font-bold py-3.5 rounded-full text-sm">Change Password →</button><div class="border-t pt-4 space-y-3"><div class="flex justify-between items-center"><div><b class="text-sm">Two-Factor Authentication (2FA)</b></div><div class="toggle" onclick="toggleSwitch(this,'2FA')"></div></div><div class="flex justify-between items-center"><div><b class="text-sm">Login Alerts</b></div><div class="toggle on" onclick="toggleSwitch(this,'Login Alerts')"></div></div><div class="flex justify-between items-center"><div><b class="text-sm">Withdrawal PIN Required</b></div><div class="toggle" onclick="toggleSwitch(this,'Withdrawal PIN')"></div></div></div><div class="bg-red-50 rounded-2xl p-4"><p class="font-bold text-sm text-red-600">Danger Zone</p><div class="flex gap-2 mt-3 flex-wrap"><button onclick="doLogout()" class="bg-red-500 text-white font-bold px-5 py-2.5 rounded-full text-xs">Log Out All Devices</button><button onclick="alert('Contact support to delete account.')" class="bg-white border font-bold px-5 py-2.5 rounded-full text-xs">Request Deletion</button></div></div></div></div>
+<div id="set-notifications" class="settings-page neo-card p-6 hidden"><h3 class="font-bold text-lg">🔔 Notification Settings</h3><div class="space-y-4 mt-4"><div class="flex justify-between items-center"><div><b class="text-sm">Email Notifications</b></div><div class="toggle on" onclick="toggleSwitch(this,'Email Notifications')"></div></div><div class="flex justify-between items-center"><div><b class="text-sm">SMS Notifications</b></div><div class="toggle" onclick="toggleSwitch(this,'SMS Notifications')"></div></div><div class="flex justify-between items-center"><div><b class="text-sm">Deposit Approved Alert</b></div><div class="toggle on" onclick="toggleSwitch(this,'Deposit Alert')"></div></div><div class="flex justify-between items-center"><div><b class="text-sm">Withdrawal Alert</b></div><div class="toggle on" onclick="toggleSwitch(this,'Withdrawal Alert')"></div></div><div class="flex justify-between items-center"><div><b class="text-sm">Daily Profit Alert</b></div><div class="toggle on" onclick="toggleSwitch(this,'Profit Alert')"></div></div></div><button onclick="saveNotificationSettings()" class="w-full bg-[#070D1A] text-white font-bold py-4 rounded-full mt-5 text-sm">💾 Save Notifications</button></div>
+<div id="set-wallet" class="settings-page neo-card p-6 hidden"><h3 class="font-bold text-lg">👛 Wallet Settings</h3><div class="grid md:grid-cols-2 gap-4 mt-4"><div><label class="text-xs text-gray-500">Default Display Currency</label><select id="setCurrency" class="neo-input px-4 py-3.5 mt-1 text-sm"><option>USD - US Dollar</option><option>NGN - Naira</option><option>EUR - Euro</option><option>GBP - Pound</option><option>GHS - Ghana Cedi</option></select></div><div><label class="text-xs text-gray-500">Default Deposit Method</label><select id="setDepositMethod" class="neo-input px-4 py-3.5 mt-1 text-sm"><option>USDT (TRC20)</option><option>Bitcoin (BTC)</option><option>Bank Transfer</option></select></div><div class="md:col-span-2"><label class="text-xs text-gray-500">Default Withdrawal Wallet Address</label><input id="setWithdrawWallet" placeholder="Paste your USDT / BTC wallet address" class="neo-input px-4 py-3.5 mt-1 text-sm font-mono"></div><div class="md:col-span-2"><label class="text-xs text-gray-500">Withdrawal Network</label><select id="setWithdrawNetwork" class="neo-input px-4 py-3.5 mt-1 text-sm"><option>USDT TRC20</option><option>USDT ERC20</option><option>USDT BEP20</option><option>Bitcoin</option><option>Bank Transfer</option></select></div></div><button onclick="saveWalletSettings()" class="w-full bg-[#070D1A] text-white font-bold py-4 rounded-full mt-5 text-sm">💾 Save Wallet Settings</button></div>
+<div id="set-preferences" class="settings-page neo-card p-6 hidden"><h3 class="font-bold text-lg">⚙️ Preferences</h3><div class="space-y-4 mt-4"><div class="grid md:grid-cols-2 gap-4"><div><label class="text-xs text-gray-500">Language</label><select id="setLanguage" class="neo-input px-4 py-3.5 mt-1 text-sm"><option>English</option><option>French</option><option>Spanish</option><option>Portuguese</option><option>Hausa</option><option>Yoruba</option><option>Igbo</option></select></div><div><label class="text-xs text-gray-500">Time Zone</label><select id="setTimezone" class="neo-input px-4 py-3.5 mt-1 text-sm"><option>Africa/Lagos (GMT+1)</option><option>Africa/Accra (GMT)</option><option>Africa/Nairobi (GMT+3)</option><option>Europe/London (GMT)</option><option>America/New_York (EST)</option></select></div></div><div class="flex justify-between items-center"><div><b class="text-sm">Auto-Reinvest Profit</b></div><div class="toggle" onclick="toggleSwitch(this,'Auto-Reinvest')"></div></div><div class="flex justify-between items-center"><div><b class="text-sm">Dark Mode</b></div><div class="toggle" onclick="toggleSwitch(this,'Dark Mode')"></div></div></div><button onclick="savePreferenceSettings()" class="w-full bg-[#070D1A] text-white font-bold py-4 rounded-full mt-5 text-sm">💾 Save Preferences</button></div>
+<div id="set-support" class="settings-page neo-card p-6 hidden"><h3 class="font-bold text-lg">💬 Support & Legal</h3><div class="space-y-3 mt-4"><button onclick="openModal('supportModal')" class="w-full text-left bg-[#F4F7FF] p-4 rounded-2xl flex justify-between"><span><b class="text-sm">💬 Live Chat Support</b><p class="text-xs text-gray-500">Replies in 2-5 mins</p></span><span>→</span></button><button onclick="openModal('supportModal')" class="w-full text-left bg-[#F4F7FF] p-4 rounded-2xl flex justify-between"><span><b class="text-sm">📧 Email Support</b><p class="text-xs text-gray-500">support@sonnextrade.com</p></span><span>→</span></button><button onclick="alert('Help Center: Deposit, Withdraw, KYC guides')" class="w-full text-left bg-[#F4F7FF] p-4 rounded-2xl flex justify-between"><span><b class="text-sm">❓ Help Center</b></span><span>→</span></button><button onclick="alert('Terms: 100% Capital Protection. Investment involves risk.')" class="w-full text-left bg-[#F4F7FF] p-4 rounded-2xl flex justify-between"><span><b class="text-sm">📜 Terms & Conditions</b></span><span>→</span></button><button onclick="alert('Privacy: Data encrypted, never shared.')" class="w-full text-left bg-[#F4F7FF] p-4 rounded-2xl flex justify-between"><span><b class="text-sm">🔐 Privacy Policy</b></span><span>→</span></button></div><button onclick="doLogout()" class="w-full bg-red-500 text-white font-bold py-4 rounded-full mt-5 text-sm">🚪 Log Out</button></div></section>
+<!-- ADVANCED ADMIN -->
+<section id="admin-overview" class="page hidden"><h2 class="text-2xl font-extrabold mb-1">Admin Control Center</h2><p class="text-gray-500 text-sm mb-5">Full control of users, money, KYC, deposits & withdrawals.</p><div class="grid md:grid-cols-4 gap-4"><div class="neo-card p-5"><p class="text-xs text-gray-400">TOTAL USERS</p><p class="text-3xl font-extrabold mt-1" id="adminTotalUsers">0</p><p class="text-xs text-emerald-600 font-bold mt-1" id="adminActiveUsers">0 Active</p></div><div class="neo-card p-5"><p class="text-xs text-gray-400">TOTAL BALANCES</p><p class="text-3xl font-extrabold mt-1" id="adminTotalBalances">$0.00</p><p class="text-xs text-gray-400 mt-1">Invested: <b id="adminTotalInvested">$0.00</b></p></div><div class="neo-card p-5"><p class="text-xs text-gray-400">PENDING APPROVALS</p><p class="text-3xl font-extrabold mt-1 text-amber-500" id="adminTotalPending">0</p><p class="text-xs text-gray-400 mt-1">Deposits + Withdrawals + KYC</p></div><div class="neo-card p-5"><p class="text-xs text-gray-400">TOTAL PROFIT PAID</p><p class="text-3xl font-extrabold mt-1 text-emerald-600" id="adminTotalProfit">$0.00</p><p class="text-xs text-gray-400 mt-1">Referral: <b id="adminTotalReferral">$0.00</b></p></div></div><div class="neo-card p-5 mt-4"><div class="flex justify-between flex-wrap gap-3"><h3 class="font-bold text-lg">⚡ Quick Approval Hub</h3><span class="text-xs bg-amber-50 text-amber-700 px-3 py-1.5 rounded-full font-bold" id="pendingBadge">0 Pending</span></div><div class="grid md:grid-cols-3 gap-3 mt-4"><button onclick="showPage('admin-deposits',null)" class="bg-amber-50 border p-4 rounded-2xl text-left"><p class="font-bold">📥 Deposits</p><p class="text-sm text-gray-500"><span id="hubDeposits">0</span> Pending — Click to Approve</p><p class="text-blue-600 font-bold text-sm mt-2">Review Deposits →</p></button><button onclick="showPage('admin-withdrawals',null)" class="bg-blue-50 border p-4 rounded-2xl text-left"><p class="font-bold">⬆️ Withdrawals</p><p class="text-sm text-gray-500"><span id="hubWithdrawals">0</span> Pending — Click to Approve</p><p class="text-blue-600 font-bold text-sm mt-2">Review Withdrawals →</p></button><button onclick="showPage('admin-users',null)" class="bg-emerald-50 border p-4 rounded-2xl text-left"><p class="font-bold">🪪 KYC Requests</p><p class="text-sm text-gray-500"><span id="hubKyc">0</span> Pending — Click to Approve</p><p class="text-blue-600 font-bold text-sm mt-2">Review KYC →</p></button></div></div><div class="grid md:grid-cols-2 gap-4 mt-4"><div class="neo-card p-5"><h3 class="font-bold mb-3">📊 Recent Users</h3><div id="adminRecentUsers" class="space-y-2 text-sm"></div></div><div class="neo-card p-5"><h3 class="font-bold mb-3">📜 Latest Admin Activity</h3><div id="adminRecentLogs" class="space-y-2 text-sm"></div></div></div><div class="neo-card p-5 mt-4 flex gap-3 flex-wrap"><button onclick="showPage('admin-users',null)" class="bg-[#070D1A] text-white font-bold px-5 py-3 rounded-full text-sm">👥 Manage Users</button><button onclick="showPage('admin-credit',null)" class="bg-emerald-500 text-white font-bold px-5 py-3 rounded-full text-sm">💳 Credit / Debit</button><button onclick="showPage('admin-wallets',null)" class="bg-[#F4F7FF] font-bold px-5 py-3 rounded-full text-sm">🏦 Edit Wallets</button><button onclick="showPage('admin-settings',null)" class="bg-[#F4F7FF] font-bold px-5 py-3 rounded-full text-sm">⚙️ Platform Settings</button><button onclick="exportUsers()" class="bg-white border font-bold px-5 py-3 rounded-full text-sm">📥 Export Users (CSV)</button></div></section>
+<section id="admin-users" class="page hidden"><h2 class="text-2xl font-extrabold mb-1">Users Management — Full Control</h2><p class="text-gray-500 text-sm mb-4">Search, filter, edit, suspend, delete, credit, approve KYC — everything from here.</p><div class="neo-card p-4 mb-4"><div class="grid md:grid-cols-4 gap-3"><input id="userSearch" oninput="renderUsers()" placeholder="🔍 Search name or email..." class="neo-input px-4 py-3 text-sm md:col-span-2"><select id="userFilter" onchange="renderUsers()" class="neo-input px-4 py-3 text-sm"><option value="all">All Users</option><option value="Active">Active Only</option><option value="Suspended">Suspended Only</option><option value="KYC Pending">KYC Pending</option><option value="KYC Verified">KYC Verified</option><option value="KYC Rejected">KYC Rejected</option><option value="KYC Not Verified">KYC Not Verified</option></select><select id="userSort" onchange="renderUsers()" class="neo-input px-4 py-3 text-sm"><option value="newest">Sort: Newest First</option><option value="balance">Sort: Highest Balance</option><option value="invested">Sort: Highest Invested</option><option value="name">Sort: Name A-Z</option></select></div><div class="flex gap-2 mt-3 flex-wrap"><button onclick="setUserFilter('all')" class="bg-[#070D1A] text-white text-xs font-bold px-4 py-2 rounded-full">All (<span id="countAll">0</span>)</button><button onclick="setUserFilter('Active')" class="bg-emerald-50 text-emerald-700 text-xs font-bold px-4 py-2 rounded-full">Active (<span id="countActive">0</span>)</button><button onclick="setUserFilter('Suspended')" class="bg-red-50 text-red-700 text-xs font-bold px-4 py-2 rounded-full">Suspended (<span id="countSuspended">0</span>)</button><button onclick="setUserFilter('KYC Pending')" class="bg-amber-50 text-amber-700 text-xs font-bold px-4 py-2 rounded-full">KYC Pending (<span id="countKycPending">0</span>)</button><button onclick="bulkApproveKYC()" class="bg-emerald-500 text-white text-xs font-bold px-4 py-2 rounded-full">✅ Approve All Pending KYC</button><button onclick="exportUsers()" class="bg-white border text-xs font-bold px-4 py-2 rounded-full">📥 Export CSV</button></div></div><div id="usersTable" class="neo-card overflow-hidden mb-4"></div><h3 class="font-bold text-lg mb-3">📋 KYC Submissions — Approve / Reject</h3><div id="kycList" class="space-y-3"><p class="text-sm text-gray-400">No KYC submissions yet.</p></div></section>
+<section id="admin-credit" class="page hidden"><h2 class="text-2xl font-extrabold mb-4">Credit / Debit User</h2><div class="neo-card p-6"><select id="creditUserSelect" onchange="updateSelectedUserInfo()" class="neo-input px-4 py-3.5 text-sm"></select><div id="selectedUserInfo" class="bg-[#F4F7FF] rounded-2xl p-4 mt-4 text-sm"></div><div class="grid grid-cols-2 gap-2 mt-4"><button id="btnCredit" onclick="setCreditType('credit')" class="py-3.5 rounded-2xl bg-emerald-500 text-white font-bold text-sm">+ CREDIT</button><button id="btnDebit" onclick="setCreditType('debit')" class="py-3.5 rounded-2xl bg-gray-100 font-bold text-sm">- DEBIT</button></div><input id="creditAmount" type="number" placeholder="Amount (USD)" class="neo-input px-4 py-3.5 mt-4 text-sm"><input id="creditReason" placeholder="Reason - required for audit" class="neo-input px-4 py-3.5 mt-3 text-sm"><button onclick="doCreditDebit()" class="w-full bg-[#070D1A] text-white font-bold py-4 rounded-full mt-4 text-sm">Confirm →</button></div></section>
+<section id="admin-wallets" class="page hidden"><h2 class="text-2xl font-extrabold">Deposit Wallets</h2><p class="text-gray-500 text-sm mt-1 mb-5">Admin only. Investors see these 3 wallets.</p><div class="space-y-4" id="adminWalletsForm"></div><button onclick="saveWallets()" class="w-full bg-[#070D1A] text-white font-bold py-4 rounded-full mt-5 text-sm">💾 Save All 3 Wallets</button></section>
+<section id="admin-deposits" class="page hidden"><h2 class="text-2xl font-extrabold mb-4">Deposit Requests</h2><div id="depositRequestsList" class="neo-card p-5"><p class="text-sm text-gray-400">No requests yet.</p></div></section>
+<section id="admin-withdrawals" class="page hidden"><h2 class="text-2xl font-extrabold mb-4">Withdrawal Requests</h2><div id="withdrawalRequestsList" class="neo-card p-5"><p class="text-sm text-gray-400">No withdrawal requests yet.</p></div></section>
+<section id="admin-settings" class="page hidden"><h2 class="text-2xl font-extrabold mb-1">Platform Settings (Admin)</h2><p class="text-gray-500 text-sm mb-5">Control global platform settings.</p><div class="neo-card p-6 space-y-4"><div class="grid md:grid-cols-2 gap-4"><div><label class="text-xs text-gray-500">Platform Name</label><input id="adminPlatformName" value="SonnexTrade" class="neo-input px-4 py-3.5 mt-1 text-sm"></div><div><label class="text-xs text-gray-500">Support Email</label><input id="adminSupportEmail" value="support@sonnextrade.com" class="neo-input px-4 py-3.5 mt-1 text-sm"></div><div><label class="text-xs text-gray-500">Min Deposit (USD)</label><input id="adminMinDeposit" type="number" value="50" class="neo-input px-4 py-3.5 mt-1 text-sm"></div><div><label class="text-xs text-gray-500">Min Withdrawal (USD)</label><input id="adminMinWithdrawal" type="number" value="50" class="neo-input px-4 py-3.5 mt-1 text-sm"></div><div><label class="text-xs text-gray-500">Referral Rate (%)</label><input id="adminReferralRate" type="number" value="10" class="neo-input px-4 py-3.5 mt-1 text-sm"></div><div><label class="text-xs text-gray-500">Min Plan Amount (USD)</label><input id="adminMinPlan" type="number" value="300" class="neo-input px-4 py-3.5 mt-1 text-sm"></div></div><div class="space-y-3 pt-2"><div class="flex justify-between items-center"><div><b class="text-sm">Maintenance Mode</b></div><div class="toggle" onclick="toggleSwitch(this,'Maintenance Mode')"></div></div><div class="flex justify-between items-center"><div><b class="text-sm">Allow New Signups</b></div><div class="toggle on" onclick="toggleSwitch(this,'Allow Signups')"></div></div><div class="flex justify-between items-center"><div><b class="text-sm">Require KYC for Withdrawal</b></div><div class="toggle on" onclick="toggleSwitch(this,'Require KYC')"></div></div></div><button onclick="saveAdminSettings()" class="w-full bg-[#070D1A] text-white font-bold py-4 rounded-full text-sm">💾 Save Platform Settings</button></div></section>
+<section id="admin-logs" class="page hidden"><h2 class="text-2xl font-extrabold mb-4">Audit Logs</h2><div id="logsList" class="neo-card p-5"></div></section>
+</div></main></div></div>
+<!-- MODALS -->
+<div id="investModal" class="modal fixed inset-0 bg-black/50 z-50 items-end sm:items-center justify-center p-4"><div class="bg-white rounded-[28px] max-w-md w-full p-6"><div class="flex justify-between"><h3 class="text-xl font-extrabold">Invest Now</h3><button onclick="closeModal('investModal')" class="w-9 h-9 bg-[#F4F7FF] rounded-full">×</button></div><select id="investPlan" class="neo-input px-4 py-3.5 mt-4 text-sm"><option value="1">Starter ($300 - $2,000)</option><option value="2">Growth ($2,000 - $6,000)</option><option value="3">Premium ($6,000 - $10,000)</option><option value="4">VIP ($10,000+)</option></select><input id="investAmount" type="number" placeholder="Amount" class="neo-input px-4 py-3.5 mt-3 text-sm"><p class="text-xs text-gray-500 mt-2" id="balanceHint">Balance: $0.00</p><button onclick="confirmInvest()" class="w-full bg-[#070D1A] text-white font-bold py-4 rounded-full mt-4 text-sm">Confirm Investment</button></div></div>
+<div id="withdrawModal" class="modal fixed inset-0 bg-black/50 z-50 items-end sm:items-center justify-center p-4"><div class="bg-white rounded-[28px] max-w-md w-full p-6"><div class="flex justify-between"><h3 class="text-xl font-extrabold">Withdraw</h3><button onclick="closeModal('withdrawModal')" class="w-9 h-9 bg-[#F4F7FF] rounded-full">×</button></div><p class="text-sm text-gray-500 mt-2">Available: <b id="withdrawBalance">$0.00</b></p><input id="withdrawAmount" type="number" placeholder="Min $50" class="neo-input px-4 py-3.5 mt-4 text-sm"><input id="withdrawWallet" placeholder="Wallet address" class="neo-input px-4 py-3.5 mt-3 text-sm"><button onclick="requestWithdraw()" class="w-full bg-[#070D1A] text-white font-bold py-4 rounded-full mt-4 text-sm">Request Withdrawal</button></div></div>
+<div id="supportModal" class="modal fixed inset-0 bg-black/50 z-50 items-center justify-center p-4"><div class="bg-white rounded-[28px] max-w-md w-full p-6"><div class="flex justify-between"><h3 class="text-xl font-extrabold">💬 Support</h3><button onclick="closeModal('supportModal')" class="w-9 h-9 bg-[#F4F7FF] rounded-full">×</button></div><p class="text-sm text-gray-500 mt-2">How can we help? Replies in 2-5 mins.</p><input id="supportSubject" placeholder="Subject e.g. Deposit not credited" class="neo-input px-4 py-3.5 mt-4 text-sm"><textarea id="supportMessage" placeholder="Describe your issue..." rows="4" class="neo-input px-4 py-3 mt-3 text-sm"></textarea><button onclick="sendSupport()" class="w-full bg-[#070D1A] text-white font-bold py-4 rounded-full mt-4 text-sm">Send Message →</button><p class="text-center text-xs text-gray-400 mt-3">Email: support@sonnextrade.com • <a href="https://sonnextradeonline.netlify.app" class="underline font-bold">sonnextradeonline.netlify.app</a></p></div></div>
+<div id="editUserModal" class="modal fixed inset-0 bg-black/50 z-50 items-center justify-center p-4"><div class="bg-white rounded-[28px] max-w-md w-full p-6 max-h-[90vh] overflow-y-auto"><div class="flex justify-between"><h3 class="text-xl font-extrabold">User Management</h3><button onclick="closeModal('editUserModal')" class="w-9 h-9 bg-[#F4F7FF] rounded-full">×</button></div><div id="editUserContent" class="mt-4"></div></div></div>
+<div id="logoutModal" class="modal fixed inset-0 bg-black/60 z-[110] items-center justify-center p-4"><div class="bg-white rounded-[28px] max-w-sm w-full p-6 text-center"><div class="w-16 h-16 bg-red-50 rounded-full mx-auto flex items-center justify-center text-3xl">🚪</div><h3 class="text-xl font-extrabold mt-4">Log Out?</h3><p class="text-sm text-gray-500 mt-1">Are you sure? You will need to login again.</p><button onclick="confirmLogout()" class="w-full bg-red-500 text-white font-bold py-4 rounded-full text-sm mt-5">Yes, Log Me Out</button><button onclick="closeModal('logoutModal')" class="w-full bg-[#F4F7FF] font-bold py-4 rounded-full text-sm mt-2">Cancel</button></div></div>
+<script>
+function goView(v){if(v=='dashboard'&&!currentUser){openAuth('login');return;}document.querySelectorAll('.view').forEach(e=>e.classList.remove('active'));document.getElementById('view-'+v).classList.add('active');window.scrollTo({top:0});if(v=='dashboard')refreshUI();}
+function openAuth(t){setAuthTab(t||'login');goViewDirect('auth');}
+function goViewDirect(v){document.querySelectorAll('.view').forEach(e=>e.classList.remove('active'));document.getElementById('view-'+v).classList.add('active');window.scrollTo({top:0});}
+function goToDashboardPage(p){if(!currentUser){openAuth('login');return;}goViewDirect('dashboard');showPage(p,null);}
+let DB=JSON.parse(localStorage.getItem('sonnex_db')||'{"users":[],"logs":[],"withdrawals":[],"deposits":[],"kyc":[],"support":[]}');
+if(!DB.kyc)DB.kyc=[];if(!DB.support)DB.support=[];if(!DB.withdrawals)DB.withdrawals=[];if(!DB.deposits)DB.deposits=[];if(!DB.logs)DB.logs=[];
+if(!DB.wallets)DB.wallets=[{id:1,name:"USDT (TRC20)",coin:"USDT",network:"TRC20",icon:"💵",address:"TXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX",min:50,note:"Fastest • Low Fee"},{id:2,name:"Bitcoin (BTC)",coin:"BTC",network:"Bitcoin Network",icon:"₿",address:"bc1qxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",min:50,note:"Bitcoin Network"},{id:3,name:"Bank Transfer",coin:"USD / EUR",network:"Bank Transfer",icon:"🏦",address:"Bank Name: - | Account: SonnexTrade | No: -",min:100,note:"1-2 Business Days"}];
+function saveDB(){localStorage.setItem('sonnex_db',JSON.stringify(DB));}
+let currentUser=JSON.parse(localStorage.getItem('sonnex_current')||'null');
+let authTab='login',creditType='credit',selectedDepositId=1;
+const plans=[{id:1,name:"Starter Portfolio",range:"$300 - $2,000",min:300,max:2000,ret:"12.6%",days:"7 Days"},{id:2,name:"Growth Portfolio",range:"$2,000 - $6,000",min:2000,max:6000,ret:"25%",days:"10 Days"},{id:3,name:"Premium Portfolio",range:"$6,000 - $10,000",min:6000,max:10000,ret:"38.4%",days:"12 Days"},{id:4,name:"Institutional Portfolio",range:"$10,000+",min:10000,max:1000000,ret:"144%",days:"30 Days"}];
+function fmt(n){return '$'+Number(n||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}
+function calcProfit(){const a=Number(document.getElementById('calcAmount').value||0),p=Number(document.getElementById('calcPlan').value),pr=a*p/100;document.getElementById('calcProfit').textContent='Profit: +'+fmt(pr);document.getElementById('calcTotal').textContent=fmt(a+pr);}
+function applyAuthUI(){document.body.classList.toggle('is-logged-in',!!currentUser);}
+function doLogout(){openModal('logoutModal');}
+function confirmLogout(){closeModal('logoutModal');localStorage.removeItem('sonnex_current');currentUser=null;applyAuthUI();goViewDirect('landing');alert('✅ Logged out successfully.');}
+function setAuthTab(t){authTab=t;document.getElementById('tabLogin').className=t=='login'?'py-2.5 rounded-xl bg-[#070D1A] text-white':'py-2.5 rounded-xl';document.getElementById('tabRegister').className=t=='register'?'py-2.5 rounded-xl bg-[#070D1A] text-white':'py-2.5 rounded-xl';document.getElementById('loginFields').classList.toggle('hidden',t=='register');document.getElementById('registerFields').classList.toggle('hidden',t!='register');}
+function handleAuth(){if(authTab=='register'){const name=document.getElementById('regName').value.trim(),email=document.getElementById('regEmail').value.trim().toLowerCase(),pass=document.getElementById('regPass').value,phone=document.getElementById('regPhone').value.trim(),ref=document.getElementById('regReferral').value.trim();if(!name||!email||!pass)return alert('Fill all required fields');if(DB.users.find(u=>u.email==email))return alert('Account exists, please Login.');const nu={id:Date.now(),name,email,pass,phone:phone||'',referralCode:'SNX'+Math.floor(1000+Math.random()*9000),referredBy:ref||'',balance:0,invested:0,profit:0,referral:0,referralCount:0,status:'Active',kyc:'Not Verified',created:new Date().toLocaleDateString(),transactions:[],investments:[]};DB.users.push(nu);saveDB();currentUser=nu;localStorage.setItem('sonnex_current',JSON.stringify(currentUser));applyAuthUI();goViewDirect('dashboard');switchView('investor');refreshUI();alert('Welcome '+name+'! Account created. You are now in your Dashboard ✅');}else{const email=document.getElementById('loginEmail').value.trim().toLowerCase(),pass=document.getElementById('loginPass').value;if(email=='admin@sonnextrade.com'&&pass=='Admin123'){currentUser={name:'Admin',email,role:'admin'};localStorage.setItem('sonnex_current',JSON.stringify(currentUser));applyAuthUI();goViewDirect('dashboard');switchView('admin');refreshUI();alert('Admin Login Successful ✅');return;}const u=DB.users.find(x=>x.email==email&&x.pass==pass);if(!u)return alert('Wrong email or password');if(u.status=='Suspended')return alert('⛔ This account is Suspended. Contact Support.');currentUser=u;localStorage.setItem('sonnex_current',JSON.stringify(currentUser));applyAuthUI();goViewDirect('dashboard');switchView('investor');refreshUI();alert('Login Successful ✅ Welcome '+u.name);}}
+function showSettingsTab(tab,el){document.querySelectorAll('.settings-tab').forEach(b=>b.classList.remove('active'));if(el)el.classList.add('active');document.querySelectorAll('.settings-page').forEach(p=>p.classList.add('hidden'));document.getElementById('set-'+tab).classList.remove('hidden');if(tab=='profile'&&currentUser){document.getElementById('setName').value=currentUser.name||'';document.getElementById('setEmail').value=currentUser.email||'';document.getElementById('setPhone').value=currentUser.phone||'';document.getElementById('setAddress').value=currentUser.address||'';}}
+function toggleSwitch(el,name){el.classList.toggle('on');alert((el.classList.contains('on')?'✅ ':'⛔ ')+name+(el.classList.contains('on')?' Enabled':' Disabled'));}
+function saveProfileSettings(){if(!currentUser)return;const n=document.getElementById('setName').value.trim();if(!n)return alert('Enter name');currentUser.name=n;currentUser.phone=document.getElementById('setPhone').value;currentUser.country=document.getElementById('setCountry').value;currentUser.address=document.getElementById('setAddress').value;const u=DB.users.find(x=>x.id==currentUser.id);if(u){u.name=n;u.phone=currentUser.phone;u.country=currentUser.country;u.address=currentUser.address;}saveDB();localStorage.setItem('sonnex_current',JSON.stringify(currentUser));refreshUI();alert('✅ Profile Settings Saved!');}
+function changePassword(){const o=document.getElementById('secOldPass').value,n=document.getElementById('secNewPass').value,c=document.getElementById('secConfirmPass').value;if(!o||!n)return alert('Fill all password fields');if(currentUser.pass!==o)return alert('Current password is wrong');if(n!==c)return alert('New passwords do not match');if(n.length<6)return alert('Password must be at least 6 characters');currentUser.pass=n;const u=DB.users.find(x=>x.id==currentUser.id);if(u)u.pass=n;saveDB();localStorage.setItem('sonnex_current',JSON.stringify(currentUser));document.getElementById('secOldPass').value='';document.getElementById('secNewPass').value='';document.getElementById('secConfirmPass').value='';alert('✅ Password Changed Successfully!');}
+function saveNotificationSettings(){alert('✅ Notification Settings Saved!');}
+function saveWalletSettings(){if(!currentUser)return;currentUser.withdrawWallet=document.getElementById('setWithdrawWallet').value;currentUser.currency=document.getElementById('setCurrency').value;const u=DB.users.find(x=>x.id==currentUser.id);if(u){u.withdrawWallet=currentUser.withdrawWallet;u.currency=currentUser.currency;}saveDB();localStorage.setItem('sonnex_current',JSON.stringify(currentUser));alert('✅ Wallet Settings Saved!');if(document.getElementById('withdrawWallet'))document.getElementById('withdrawWallet').value=currentUser.withdrawWallet||'';}
+function savePreferenceSettings(){if(!currentUser)return;currentUser.language=document.getElementById('setLanguage').value;currentUser.timezone=document.getElementById('setTimezone').value;const u=DB.users.find(x=>x.id==currentUser.id);if(u){u.language=currentUser.language;u.timezone=currentUser.timezone;}saveDB();localStorage.setItem('sonnex_current',JSON.stringify(currentUser));alert('✅ Preferences Saved!');}
+function saveAdminSettings(){alert('✅ Platform Settings Saved!');}
+function copyReferral(){const el=document.getElementById('referralLink');el.select();navigator.clipboard.writeText(el.value);alert('Referral link copied! Share and earn 10%.');}
+function shareReferral(){const l=document.getElementById('referralLink').value;if(navigator.share){navigator.share({title:'SonnexTrade',text:'Join SonnexTrade and earn!',url:l})}else{copyReferral();}}
+function sendSupport(){const s=document.getElementById('supportSubject').value,m=document.getElementById('supportMessage').value;if(!s||!m)return alert('Fill subject and message');DB.support.push({user:currentUser?currentUser.name:'Guest',email:currentUser?currentUser.email:'-',subject:s,message:m,date:new Date().toLocaleString(),status:'Open'});saveDB();closeModal('supportModal');alert('✅ Support message sent! We reply in 2-5 mins.');}
+function previewKYC(i,p){const f=i.files[0];if(!f)return;const r=new FileReader();r.onload=e=>{const img=document.getElementById(p);img.src=e.target.result;img.classList.remove('hidden');};r.readAsDataURL(f);}
+function submitKYC(e){e.preventDefault();if(!currentUser||currentUser.role=='admin')return alert('Login as investor to submit KYC.');const d={user:currentUser.name,email:currentUser.email,userId:currentUser.id,fullName:document.getElementById('kycFullName').value,dob:document.getElementById('kycDob').value,phone:document.getElementById('kycPhone').value,country:document.getElementById('kycCountry').value,address:document.getElementById('kycAddress').value,idType:document.getElementById('kycIdType').value,idNumber:document.getElementById('kycIdNumber').value,front:document.getElementById('kycFrontPreview').src||'',back:document.getElementById('kycBackPreview').src||'',selfie:document.getElementById('kycSelfiePreview').src||'',status:'Pending',date:new Date().toLocaleString()};DB.kyc=DB.kyc.filter(k=>k.email!==currentUser.email);DB.kyc.push(d);const u=DB.users.find(x=>x.id==currentUser.id);if(u)u.kyc='Pending';currentUser.kyc='Pending';localStorage.setItem('sonnex_current',JSON.stringify(currentUser));saveDB();refreshUI();renderKYCStatus();alert('✅ KYC Submitted! Status: Pending');document.getElementById('kycForm').reset();}
+function renderKYCStatus(){if(!currentUser||currentUser.role=='admin')return;const k=DB.kyc.find(x=>x.email==currentUser.email);const s=k?k.status:(currentUser.kyc||'Not Verified');const t=document.getElementById('kycStatusTitle'),de=document.getElementById('kycStatusDesc'),b=document.getElementById('kycStatusBadge'),h=document.getElementById('headerKyc'),sb=document.getElementById('sidebarKycStatus'),bn=document.getElementById('kycBanner');if(s=='Verified'){t.innerText='KYC: Verified ✅';de.innerText='Verified. Full limits unlocked.';b.innerText='VERIFIED ✅';b.className='bg-emerald-50 text-emerald-600 px-4 py-2 rounded-full text-xs font-bold';h.innerText='KYC: Verified ✅';h.className='text-emerald-600 font-bold';sb.innerText='KYC: Verified ✅';if(bn)bn.style.display='none';}else if(s=='Pending'){t.innerText='KYC: Under Review ⏳';de.innerText='Received. Review in 5-30 mins.';b.innerText='PENDING ⏳';b.className='bg-amber-50 text-amber-700 px-4 py-2 rounded-full text-xs font-bold';h.innerText='KYC: Pending ⏳';h.className='text-amber-600 font-bold';sb.innerText='KYC: Pending ⏳';if(bn)bn.style.display='flex';}else if(s=='Rejected'){t.innerText='KYC: Rejected ❌ - Resubmit';de.innerText='Rejected. Resubmit clear photos.';b.innerText='REJECTED ❌';b.className='bg-red-50 text-red-600 px-4 py-2 rounded-full text-xs font-bold';h.innerText='KYC: Rejected';h.className='text-red-600 font-bold';sb.innerText='KYC: Rejected';if(bn)bn.style.display='flex';}else{t.innerText='KYC: Not Verified';de.innerText='Complete form below.';b.innerText='NOT VERIFIED';b.className='bg-amber-50 text-amber-700 px-4 py-2 rounded-full text-xs font-bold';h.innerText='KYC: Not Verified';h.className='text-amber-600 font-bold';sb.innerText='KYC: Not Verified';if(bn)bn.style.display='flex';}const fn=document.getElementById('kycFullName');if(fn&&!fn.value)fn.value=currentUser.name||'';}
+function approveKYC(email){const k=DB.kyc.find(x=>x.email==email);if(k)k.status='Verified';const u=DB.users.find(x=>x.email==email);if(u)u.kyc='Verified';saveDB();renderAdmin();refreshUI();alert('✅ KYC Approved');}
+function rejectKYC(email){const k=DB.kyc.find(x=>x.email==email);if(k)k.status='Rejected';const u=DB.users.find(x=>x.email==email);if(u)u.kyc='Rejected';saveDB();renderAdmin();refreshUI();alert('❌ KYC Rejected');}
+function viewKYC(email){const k=DB.kyc.find(x=>x.email==email);if(!k)return alert('No KYC found');const w=window.open('','_blank');w.document.write('<h2>KYC - '+k.fullName+'</h2><p>Email: '+k.email+'<br>Phone: '+k.phone+'<br>ID: '+k.idType+' - '+k.idNumber+'<br>Status: '+k.status+'</p><h3>Front</h3><img src="'+k.front+'" style="max-width:400px"><h3>Back</h3><img src="'+k.back+'" style="max-width:400px"><h3>Selfie</h3><img src="'+k.selfie+'" style="max-width:400px">');}
+function showPage(id,el){if(!currentUser){openAuth('login');return;}document.querySelectorAll('.page').forEach(p=>p.classList.add('hidden'));document.getElementById(id).classList.remove('hidden');if(el){document.querySelectorAll('.sidebar-link').forEach(l=>l.classList.remove('active'));el.classList.add('active');}document.getElementById('pageTitle').innerText=id.replace(/-/g,' ').replace(/\b\w/g,c=>c.toUpperCase());if(id.startsWith('admin'))renderAdmin();if(id=='investor-deposit')renderDepositOptions();if(id=='investor-profile')renderKYCStatus();if(id=='investor-settings')showSettingsTab('profile',document.querySelector('.settings-tab'));if(id=='investor-referral')renderReferral();window.scrollTo({top:0});}
+function switchView(v){const a=v=='admin';document.getElementById('btnInvestorView').className=a?'py-2.5 rounded-xl':'py-2.5 rounded-xl bg-[#070D1A] text-white';document.getElementById('btnAdminView').className=a?'py-2.5 rounded-xl bg-[#070D1A] text-white':'py-2.5 rounded-xl';document.getElementById('investorMenu').classList.toggle('hidden',a);document.getElementById('adminMenu').classList.toggle('hidden',!a);showPage(a?'admin-overview':'investor-overview',document.querySelector(a?'#adminMenu .sidebar-link':'#investorMenu .sidebar-link'));refreshUI();}
+function openModal(id){document.getElementById(id).classList.add('open');if(id=='withdrawModal'&&currentUser&&currentUser.withdrawWallet)document.getElementById('withdrawWallet').value=currentUser.withdrawWallet;}
+function closeModal(id){document.getElementById(id).classList.remove('open');}
+function renderReferral(){if(!currentUser)return;const l=APP_URL+'/?ref='+(currentUser.referralCode||'SNX0000');document.getElementById('referralLink').value=l;document.getElementById('refEarned').innerText=fmt(currentUser.referral);document.getElementById('refCount').innerText=currentUser.referralCount||0;}
+function renderDepositOptions(){document.getElementById('depositOptions').innerHTML=DB.wallets.map(w=>'<div onclick="selectDeposit('+w.id+')" id="walletCard-'+w.id+'" class="wallet-card neo-card p-5 cursor-pointer '+(w.id==selectedDepositId?'active':'')+'"><div class="flex justify-between"><span class="text-3xl">'+w.icon+'</span><span class="text-[11px] bg-emerald-50 text-emerald-600 px-2.5 py-1 rounded-full font-bold">● ACTIVE</span></div><h3 class="font-bold mt-3">'+w.name+'</h3><p class="sub text-xs text-gray-400 mt-1">'+w.note+' • Min '+fmt(w.min)+'</p><div class="addr bg-[#F4F7FF] rounded-xl p-3 mt-3 text-[11px] font-mono break-all text-gray-500">'+w.address.slice(0,34)+'...</div><p class="text-xs font-bold mt-3">'+(w.id==selectedDepositId?'✓ Selected':'Tap to select →')+'</p></div>').join('');selectDeposit(selectedDepositId);const my=DB.deposits.filter(d=>currentUser&&currentUser.role!=='admin'&&d.email==currentUser.email);document.getElementById('myDepositsList').innerHTML=!my.length?'<p class="text-sm text-gray-400">No deposits yet.</p>':my.map(d=>'<div class="flex justify-between border-t py-3 text-sm"><span>'+d.method+' - '+fmt(d.amount)+' - '+d.txid+'</span><span class="text-xs px-2 py-1 rounded-full '+(d.status=='Approved'?'bg-emerald-50 text-emerald-600':d.status=='Pending'?'bg-amber-50 text-amber-600':'bg-red-50 text-red-600')+' font-bold">'+d.status+'</span></div>').join('');}
+function selectDeposit(id){selectedDepositId=id;const w=DB.wallets.find(x=>x.id==id);document.querySelectorAll('.wallet-card').forEach(c=>c.classList.remove('active'));const card=document.getElementById('walletCard-'+id);if(card)card.classList.add('active');document.getElementById('depositDetail').classList.remove('hidden');document.getElementById('depTitle').innerText=w.name;document.getElementById('depNetwork').innerText='Network: '+w.network+' • Min: '+fmt(w.min);document.getElementById('depAddress').value=w.address;document.getElementById('depCoin2').innerText=w.coin;document.getElementById('depNetwork2').innerText=w.network;}
+function copyDepositAddress(){const el=document.getElementById('depAddress');el.select();navigator.clipboard.writeText(el.value);alert('Wallet address copied!');}
+function submitDeposit(){const w=DB.wallets.find(x=>x.id==selectedDepositId);const a=Number(document.getElementById('depAmount').value);const tx=document.getElementById('depTxid').value.trim();if(!a||a<w.min)return alert('Min for '+w.name+' is '+fmt(w.min));if(!tx)return alert('Paste TXID');DB.deposits.push({user:currentUser.name,email:currentUser.email,method:w.name,amount:a,txid:tx,date:new Date().toLocaleString(),status:'Pending'});saveDB();document.getElementById('depAmount').value='';document.getElementById('depTxid').value='';renderDepositOptions();alert('Deposit submitted! Admin will verify.');}
+function renderAdminWallets(){document.getElementById('adminWalletsForm').innerHTML=DB.wallets.map((w,i)=>'<div class="neo-card p-5"><div class="flex justify-between"><h3 class="font-bold">Option '+w.id+' - '+w.name+'</h3><span class="text-2xl">'+w.icon+'</span></div><div class="grid md:grid-cols-2 gap-3 mt-4"><input id="wName-'+i+'" value="'+w.name+'" class="neo-input px-4 py-3 text-sm"><input id="wCoin-'+i+'" value="'+w.coin+'" class="neo-input px-4 py-3 text-sm"><input id="wNetwork-'+i+'" value="'+w.network+'" class="neo-input px-4 py-3 text-sm"><input id="wMin-'+i+'" type="number" value="'+w.min+'" class="neo-input px-4 py-3 text-sm"></div><textarea id="wAddr-'+i+'" rows="2" class="neo-input px-4 py-3 mt-3 font-mono text-sm">'+w.address+'</textarea><input id="wNote-'+i+'" value="'+w.note+'" class="neo-input px-4 py-3 mt-3 text-sm"></div>').join('');}
+function saveWallets(){DB.wallets.forEach((w,i)=>{w.name=document.getElementById('wName-'+i).value;w.coin=document.getElementById('wCoin-'+i).value;w.network=document.getElementById('wNetwork-'+i).value;w.min=Number(document.getElementById('wMin-'+i).value);w.address=document.getElementById('wAddr-'+i).value;w.note=document.getElementById('wNote-'+i).value;});saveDB();renderAdminWallets();renderDepositOptions();alert('✅ All 3 wallets saved!');}
+function refreshUI(){applyAuthUI();if(!currentUser){renderPlans();renderLandingPlans();renderAdmin();return;}if(currentUser.role!=='admin'){const f=DB.users.find(u=>u.id==currentUser.id);if(f)currentUser=f;document.getElementById('welcomeName').innerText=currentUser.name;document.getElementById('currentUserLabel').innerText=currentUser.name;document.getElementById('mobileUserName').innerText=currentUser.name;document.getElementById('avatarLetter').innerText=currentUser.name.charAt(0).toUpperCase();document.getElementById('profileName').innerText=currentUser.name;document.getElementById('profileEmail').innerText=currentUser.email;document.getElementById('uiBalance').innerText=fmt(currentUser.balance);document.getElementById('uiBalance2').innerText=fmt(currentUser.balance);document.getElementById('uiInvested').innerText=fmt(currentUser.invested);document.getElementById('uiProfit').innerText=fmt(currentUser.profit);document.getElementById('uiProfitMini').innerText='+'+fmt(currentUser.profit)+' profit';document.getElementById('uiReferral').innerText=fmt(currentUser.referral);document.getElementById('balanceHint').innerText='Balance: '+fmt(currentUser.balance);document.getElementById('withdrawBalance').innerText=fmt(currentUser.balance);document.getElementById('emptyBanner').style.display=currentUser.balance==0&&currentUser.invested==0?'flex':'none';document.getElementById('landingOvName').innerText=currentUser.name;document.getElementById('landingOvBalance').innerText=fmt(currentUser.balance);document.getElementById('landingOvInvested').innerText=fmt(currentUser.invested);document.getElementById('landingOvProfit').innerText=fmt(currentUser.profit);const tx=document.getElementById('txList');if(!currentUser.transactions.length)tx.innerHTML='<p class="text-sm text-gray-500 text-center py-6">No transactions yet</p>';else tx.innerHTML=currentUser.transactions.map(t=>'<div class="flex justify-between py-3 border-t text-sm"><div><p class="font-bold">'+t.type+'</p><p class="text-xs text-gray-400">'+t.note+'</p></div><span class="font-bold '+(t.amount>=0?'text-emerald-600':'')+'">'+(t.amount>=0?'+':'')+fmt(t.amount)+'</span></div>').join('');const wt=document.getElementById('walletTxList');if(wt)wt.innerHTML=currentUser.transactions.length?currentUser.transactions.map(t=>'<div class="flex justify-between py-2 border-b text-sm"><span>'+t.type+' — '+t.note+'</span><b>'+(t.amount>=0?'+':'')+fmt(t.amount)+'</b></div>').join(''):'<p class="text-gray-400">No transactions yet.</p>';const inv=document.getElementById('myInvestmentsList');if(inv)inv.innerHTML=!currentUser.investments.length?'No active investments yet.':currentUser.investments.map(v=>'<div class="flex justify-between py-2 border-b"><span>'+v.plan+'</span><b>'+fmt(v.amount)+' • '+v.date+'</b></div>').join('');renderKYCStatus();renderReferral();}else{document.getElementById('welcomeName').innerText='Admin';document.getElementById('currentUserLabel').innerText='Admin';document.getElementById('mobileUserName').innerText='Admin';}renderPlans();renderLandingPlans();renderAdmin();}
+function renderPlans(){document.getElementById('plansGrid').innerHTML=plans.map(p=>'<div class="neo-card p-5 '+(p.id==2?'!border-[#070D1A] ring-2 ring-[#070D1A]':'')+'"><span class="text-[11px] font-bold bg-[#F4F7FF] px-2.5 py-1 rounded-full">PLAN '+p.id+'</span><h3 class="text-xl font-extrabold mt-3">'+p.range+'</h3><p class="text-sm text-gray-500">'+p.name+'</p><p class="text-3xl font-extrabold mt-4">'+p.ret+'</p><p class="text-xs text-gray-400">Total • '+p.days+'</p><button onclick="selectPlan('+p.id+')" class="w-full bg-[#070D1A] text-white font-bold py-3.5 rounded-full mt-4 text-sm">Invest Now →</button></div>').join('');}
+function renderLandingPlans(){const el=document.getElementById('landingPlans');if(!el)return;el.innerHTML=plans.map(p=>'<div class="neo-card p-5 '+(p.id==2?'!border-[#070D1A] ring-2 ring-[#070D1A]':'')+'"><span class="text-[11px] font-bold bg-[#F4F7FF] px-2.5 py-1 rounded-full">PLAN '+p.id+'</span><h3 class="text-xl font-extrabold mt-3">'+p.range+'</h3><p class="text-sm text-gray-500">'+p.name+'</p><p class="text-3xl font-extrabold mt-4">'+p.ret+'</p><p class="text-xs text-gray-400">Total • '+p.days+'</p><button onclick="goToDashboardPage(\'investor-plans\')" class="w-full bg-[#070D1A] text-white font-bold py-3.5 rounded-full mt-4 text-sm">Invest Now →</button></div>').join('');}
+function selectPlan(id){document.getElementById('investPlan').value=id;openModal('investModal');}
+function confirmInvest(){const plan=plans[document.getElementById('investPlan').value-1];const a=Number(document.getElementById('investAmount').value);if(!a)return alert('Enter amount');if(a<plan.min)return alert('Min is '+plan.range);if(currentUser.balance<a)return alert('Insufficient balance. Deposit first.');currentUser.balance-=a;currentUser.invested+=a;currentUser.investments.push({plan:plan.name,amount:a,date:new Date().toLocaleDateString()});currentUser.transactions.push({type:'Investment',note:plan.name,amount:-a,date:new Date().toLocaleString()});const idx=DB.users.findIndex(u=>u.id==currentUser.id);DB.users[idx]=currentUser;saveDB();localStorage.setItem('sonnex_current',JSON.stringify(currentUser));closeModal('investModal');refreshUI();alert('Invested '+fmt(a));}
+function requestWithdraw(){const a=Number(document.getElementById('withdrawAmount').value);const w=document.getElementById('withdrawWallet').value;if(!a||a<50)return alert('Min $50');if(a>currentUser.balance)return alert('Insufficient balance');if(!w)return alert('Enter wallet address or save it in Settings → Wallet');DB.withdrawals.push({user:currentUser.name,email:currentUser.email,amount:a,wallet:w,date:new Date().toLocaleString(),status:'Pending'});saveDB();closeModal('withdrawModal');renderAdmin();alert('Withdrawal request sent to Admin.');}
+function approveWithdrawal(i){const w=DB.withdrawals[i];const u=DB.users.find(x=>x.email==w.email);if(!u)return alert('User not found');if(u.balance<w.amount)return alert('User has insufficient balance');u.balance-=w.amount;u.transactions.push({type:'Withdrawal',note:'To '+w.wallet,amount:-w.amount,date:new Date().toLocaleString()});w.status='Approved';DB.logs.push({action:'Approved Withdrawal '+fmt(w.amount),user:u.name,note:w.wallet,date:new Date().toLocaleString()});saveDB();renderAdmin();refreshUI();alert('Withdrawal Approved & Sent!');}
+function rejectWithdrawal(i){DB.withdrawals[i].status='Rejected';saveDB();renderAdmin();}
+function approveDeposit(i){const d=DB.deposits[i];const u=DB.users.find(x=>x.email==d.email);if(!u)return alert('User not found');u.balance+=d.amount;u.transactions.push({type:'Deposit Approved',note:d.method+' - '+d.txid,amount:d.amount,date:new Date().toLocaleString()});d.status='Approved';DB.logs.push({action:'Approved Deposit '+fmt(d.amount),user:u.name,note:d.method+' TXID '+d.txid,date:new Date().toLocaleString()});saveDB();renderAdmin();refreshUI();alert('Approved! Credited '+fmt(d.amount)+' to '+u.name);}
+function rejectDeposit(i){DB.deposits[i].status='Rejected';saveDB();renderAdmin();}
+function renderUsers(){const q=(document.getElementById('userSearch')?.value||'').toLowerCase();const f=document.getElementById('userFilter')?.value||'all';const s=document.getElementById('userSort')?.value||'newest';let filtered=DB.users.filter(u=>{const m=(u.name+' '+u.email).toLowerCase().includes(q);if(!m)return false;if(f=='all')return true;if(f=='Active')return (u.status||'Active')=='Active';if(f=='Suspended')return u.status=='Suspended';if(f=='KYC Pending')return u.kyc=='Pending';if(f=='KYC Verified')return u.kyc=='Verified';if(f=='KYC Rejected')return u.kyc=='Rejected';if(f=='KYC Not Verified')return !u.kyc||u.kyc=='Not Verified';return true;});if(s=='balance')filtered.sort((a,b)=>b.balance-a.balance);else if(s=='invested')filtered.sort((a,b)=>b.invested-a.invested);else if(s=='name')filtered.sort((a,b)=>a.name.localeCompare(b.name));else filtered.sort((a,b)=>b.id-a.id);const setC=(id,v)=>{const e=document.getElementById(id);if(e)e.innerText=v;};setC('countAll',DB.users.length);setC('countActive',DB.users.filter(u=>(u.status||'Active')=='Active').length);setC('countSuspended',DB.users.filter(u=>u.status=='Suspended').length);setC('countKycPending',DB.users.filter(u=>u.kyc=='Pending').length);if(!filtered.length){document.getElementById('usersTable').innerHTML='<p class="p-5 text-sm text-gray-400">No users found. Try another search / filter.</p>';return;}document.getElementById('usersTable').innerHTML='<table class="w-full text-sm"><thead class="text-left text-gray-400 text-xs"><tr><th class="p-4">USER</th><th>BALANCE</th><th>INVESTED</th><th>KYC</th><th>STATUS</th><th>ACTION</th></tr></thead><tbody>'+filtered.map(u=>'<tr class="border-t hover:bg-gray-50"><td class="p-4"><b>'+u.name+'</b><br><span class="text-xs text-gray-400">'+u.email+'</span><br><span class="text-[11px] text-gray-400">'+(u.phone||'')+'</span></td><td class="font-bold">'+fmt(u.balance)+'<br><span class="text-[11px] font-normal text-gray-400">Profit: '+fmt(u.profit)+'</span></td><td class="font-bold">'+fmt(u.invested)+'</td><td><span class="text-xs px-2 py-1 rounded-full '+(u.kyc=='Verified'?'bg-emerald-50 text-emerald-600':u.kyc=='Pending'?'bg-amber-50 text-amber-600':u.kyc=='Rejected'?'bg-red-50 text-red-600':'bg-gray-100 text-gray-500')+' font-bold">'+(u.kyc||'Not Verified')+'</span></td><td><span class="text-xs px-2 py-1 rounded-full '+(u.status=='Suspended'?'bg-red-50 text-red-600':'bg-emerald-50 text-emerald-600')+' font-bold">'+(u.status||'Active')+'</span></td><td><div class="flex gap-1 flex-wrap"><button onclick="viewUserDetails('+u.id+')" class="bg-[#070D1A] text-white px-3 py-2 rounded-full text-xs font-bold">Manage →</button>'+(u.kyc=='Pending'?'<button onclick="approveKYC(\''+u.email+'\')" class="bg-emerald-500 text-white px-3 py-2 rounded-full text-xs font-bold">✅ KYC</button>':'')+(u.status=='Suspended'?'<button onclick="activateUser('+u.id+')" class="bg-emerald-500 text-white px-3 py-2 rounded-full text-xs font-bold">Activate</button>':'<button onclick="suspendUser('+u.id+')" class="bg-red-100 text-red-600 px-3 py-2 rounded-full text-xs font-bold">Suspend</button>')+'</div></td></tr>').join('')+'</tbody></table>';}
+function setUserFilter(f){const el=document.getElementById('userFilter');if(el)el.value=f;renderUsers();}
+function exportUsers(){let csv="Name,Email,Phone,Balance,Invested,Profit,Referral,KYC,Status,Created\n";DB.users.forEach(u=>{csv+='"'+u.name+'","'+u.email+'","'+(u.phone||'')+'",'+u.balance+','+u.invested+','+u.profit+','+u.referral+',"'+(u.kyc||'Not Verified')+'","'+(u.status||'Active')+'","'+(u.created||'')+'"\n';});let b=new Blob([csv],{type:'text/csv'});let a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='sonnextrade-users.csv';a.click();alert('✅ Users exported as CSV!');}
+function bulkApproveKYC(){let p=DB.kyc.filter(k=>k.status=='Pending');if(!p.length)return alert('No pending KYC to approve.');if(!confirm('Approve ALL '+p.length+' pending KYC?'))return;p.forEach(k=>{k.status='Verified';let u=DB.users.find(x=>x.email==k.email);if(u)u.kyc='Verified';});DB.logs.push({action:'Bulk Approved KYC ('+p.length+')',user:'Admin',note:'All pending KYC approved',date:new Date().toLocaleString()});saveDB();renderAdmin();refreshUI();alert('✅ Approved '+p.length+' KYC submissions!');}
+function suspendUser(id){let u=DB.users.find(x=>x.id==id);if(!u)return;if(!confirm('Suspend '+u.name+'? They will NOT be able to login or withdraw.'))return;u.status='Suspended';saveDB();renderAdmin();refreshUI();alert('⛔ '+u.name+' Suspended!');}
+function activateUser(id){let u=DB.users.find(x=>x.id==id);if(!u)return;u.status='Active';saveDB();renderAdmin();refreshUI();alert('✅ '+u.name+' Activated!');}
+function deleteUser(id){let u=DB.users.find(x=>x.id==id);if(!u)return;if(!confirm('⚠️ DELETE '+u.name+' ('+u.email+') FOREVER? Balance: '+fmt(u.balance)))return;DB.users=DB.users.filter(x=>x.id!==id);DB.kyc=DB.kyc.filter(k=>k.email!==u.email);DB.deposits=DB.deposits.filter(d=>d.email!==u.email);DB.withdrawals=DB.withdrawals.filter(w=>w.email!==u.email);DB.logs.push({action:'Deleted User '+u.name,user:'Admin',note:u.email+' Balance was '+fmt(u.balance),date:new Date().toLocaleString()});saveDB();renderAdmin();refreshUI();alert('🗑️ User deleted!');}
+function resetUserPassword(id){let u=DB.users.find(x=>x.id==id);if(!u)return;let np=prompt('Enter new password for '+u.name+' ('+u.email+'):','NewPass123');if(!np)return;u.pass=np;saveDB();alert('✅ Password reset!\nUser: '+u.email+'\nNew Password: '+np);}
+function addProfitToUser(id){let u=DB.users.find(x=>x.id==id);if(!u)return;let a=Number(prompt('Add PROFIT to '+u.name+'\nCurrent Profit: '+fmt(u.profit)+'\nEnter amount:','100'));if(!a||a<=0)return;let r=prompt('Reason for profit:','Daily Profit - Growth Plan')||'Admin Profit';u.profit+=a;u.balance+=a;u.transactions.push({type:'Profit Added',note:r,amount:a,date:new Date().toLocaleString()});DB.logs.push({action:'Added Profit '+fmt(a),user:u.name,note:r,date:new Date().toLocaleString()});saveDB();renderAdmin();refreshUI();alert('✅ Added '+fmt(a)+' profit to '+u.name);}
+function viewUserDetails(id){let u=DB.users.find(x=>x.id==id);if(!u)return;let k=DB.kyc.find(x=>x.email==u.email);let ud=DB.deposits.filter(d=>d.email==u.email);let uw=DB.withdrawals.filter(w=>w.email==u.email);let btnSuspend=u.status=='Suspended'?'<button onclick="activateUser('+u.id+');closeModal(\'editUserModal\')" class="bg-emerald-500 text-white font-bold py-3 rounded-full text-xs">✅ Activate User</button>':'<button onclick="suspendUser('+u.id+');closeModal(\'editUserModal\')" class="bg-red-500 text-white font-bold py-3 rounded-full text-xs">⛔ Suspend User</button>';document.getElementById('editUserContent').innerHTML='<div class="space-y-3 text-sm"><div class="bg-[#F4F7FF] rounded-2xl p-4"><p class="font-bold text-base">'+u.name+'</p><p class="text-gray-500">'+u.email+' • '+(u.phone||'No phone')+'</p><p class="mt-2"><span class="px-2 py-1 rounded-full text-xs font-bold '+(u.status=='Suspended'?'bg-red-50 text-red-600':'bg-emerald-50 text-emerald-600')+'">'+(u.status||'Active')+'</span> <span class="px-2 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-700">KYC: '+(u.kyc||'Not Verified')+'</span> <span class="px-2 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-600">Joined: '+(u.created||'-')+'</span></p></div><div class="grid grid-cols-3 gap-2 text-center"><div class="bg-[#F4F7FF] rounded-xl p-3"><p class="text-xs text-gray-400">BALANCE</p><p class="font-extrabold">'+fmt(u.balance)+'</p></div><div class="bg-[#F4F7FF] rounded-xl p-3"><p class="text-xs text-gray-400">INVESTED</p><p class="font-extrabold">'+fmt(u.invested)+'</p></div><div class="bg-[#F4F7FF] rounded-xl p-3"><p class="text-xs text-gray-400">PROFIT</p><p class="font-extrabold text-emerald-600">'+fmt(u.profit)+'</p></div></div><div class="bg-[#F4F7FF] rounded-xl p-3"><p><b>Referral:</b> '+fmt(u.referral)+' • Count: '+(u.referralCount||0)+' • Code: '+(u.referralCode||'-')+'</p><p><b>Deposits:</b> '+ud.length+' • <b>Withdrawals:</b> '+uw.length+' • <b>Investments:</b> '+(u.investments||[]).length+'</p><p><b>Transactions:</b> '+(u.transactions||[]).length+'</p></div>'+(k?'<div class="bg-amber-50 rounded-xl p-3"><p class="font-bold">KYC: '+k.fullName+' — '+k.idType+' '+k.idNumber+'</p><p class="text-xs text-gray-500">'+k.country+' • '+k.phone+' • Status: '+k.status+'</p><button onclick="viewKYC(\''+u.email+'\')" class="text-blue-600 font-bold underline text-xs mt-1">View ID Photos & Selfie →</button></div>':'')+'<div class="grid grid-cols-2 gap-2"><button onclick="closeModal(\'editUserModal\');showPage(\'admin-credit\',null)" class="bg-[#070D1A] text-white font-bold py-3 rounded-full text-xs">💳 Credit /Debit</button><button onclick="addProfitToUser('+u.id+')" class="bg-emerald-500 text-white font-bold py-3 rounded-full text-xs">➕ Add Profit</button><button onclick="resetUserPassword('+u.id+')" class="bg-amber-500 text-white font-bold py-3 rounded-full text-xs">🔑 Reset Password</button><button onclick="approveKYC(\''+u.email+'\');closeModal(\'editUserModal\')" class="bg-emerald-600 text-white font-bold py-3 rounded-full text-xs">✅ Approve KYC</button>'+btnSuspend+'<button onclick="deleteUser('+u.id+');closeModal(\'editUserModal\')" class="bg-red-600 text-white font-bold py-3 rounded-full text-xs">🗑️ Delete User</button></div><div class="bg-[#F4F7FF] rounded-xl p-3"><p class="font-bold mb-2">Recent Transactions</p>'+((u.transactions||[]).slice(-5).reverse().map(t=>'<div class="flex justify-between py-1 border-b text-xs"><span>'+t.type+' — '+t.note+'</span><b>'+(t.amount>=0?'+':'')+fmt(t.amount)+'</b></div>').join('')||'<p class="text-gray-400 text-xs">No transactions</p>')+'</div></div>';openModal('editUserModal');}
+function openEditUser(id){viewUserDetails(id);}
+function updateSelectedUserInfo(){const id=Number(document.getElementById('creditUserSelect')?.value);const u=DB.users.find(x=>x.id==id);if(!u)return;document.getElementById('selectedUserInfo').innerHTML='<b>'+u.name+'</b> ('+u.email+')<br>Balance: <b>'+fmt(u.balance)+'</b> | Invested: '+fmt(u.invested)+' | Profit: '+fmt(u.profit)+' | KYC: <b>'+(u.kyc||'Not Verified')+'</b>';}
+function setCreditType(t){creditType=t;document.getElementById('btnCredit').className=t=='credit'?'py-3.5 rounded-2xl bg-emerald-500 text-white font-bold text-sm':'py-3.5 rounded-2xl bg-gray-100 font-bold text-sm';document.getElementById('btnDebit').className=t=='debit'?'py-3.5 rounded-2xl bg-red-500 text-white font-bold text-sm':'py-3.5 rounded-2xl bg-gray-100 font-bold text-sm';}
+function doCreditDebit(){const id=Number(document.getElementById('creditUserSelect').value);const amt=Number(document.getElementById('creditAmount').value);const reason=document.getElementById('creditReason').value.trim();if(!amt||amt<=0)return alert('Enter amount');if(!reason)return alert('Reason required');const u=DB.users.find(x=>x.id==id);if(!u)return alert('User not found');if(creditType=='credit'){u.balance+=amt;u.transactions.push({type:'Admin Credit',note:reason,amount:amt,date:new Date().toLocaleString()});DB.logs.push({action:'CREDIT '+fmt(amt),user:u.name,note:reason,date:new Date().toLocaleString()});}else{if(u.balance<amt)return alert('Insufficient');u.balance-=amt;u.transactions.push({type:'Admin Debit',note:reason,amount:-amt,date:new Date().toLocaleString()});DB.logs.push({action:'DEBIT '+fmt(amt),user:u.name,note:reason,date:new Date().toLocaleString()});}saveDB();renderAdmin();refreshUI();alert('Done');document.getElementById('creditAmount').value='';document.getElementById('creditReason').value='';}
+function renderAdmin(){
+document.getElementById('adminTotalUsers').innerText=DB.users.length;
+document.getElementById('adminTotalBalances').innerText=fmt(DB.users.reduce((a,u)=>a+u.balance,0));
+document.getElementById('adminTotalInvested').innerText=fmt(DB.users.reduce((a,u)=>a+u.invested,0));
+document.getElementById('adminTotalProfit').innerText=fmt(DB.users.reduce((a,u)=>a+u.profit,0));
+document.getElementById('adminTotalReferral').innerText=fmt(DB.users.reduce((a,u)=>a+u.referral,0));
+document.getElementById('adminActiveUsers').innerText=DB.users.filter(u=>(u.status||'Active')=='Active').length+' Active';
+const pendDep=DB.deposits.filter(d=>d.status=='Pending').length;
+const pendWd=DB.withdrawals.filter(w=>w.status=='Pending').length;
+const pendKyc=DB.kyc.filter(k=>k.status=='Pending').length;
+const totalPend=pendDep+pendWd+pendKyc;
+document.getElementById('adminTotalPending').innerText=totalPend;
+const pb=document.getElementById('pendingBadge');if(pb)pb.innerText=totalPend+' Pending';
+const hd=document.getElementById('hubDeposits');if(hd)hd.innerText=pendDep;
+const hw=document.getElementById('hubWithdrawals');if(hw)hw.innerText=pendWd;
+const hk=document.getElementById('hubKyc');if(hk)hk.innerText=pendKyc;
+const pk=document.getElementById('adminPendingKyc');if(pk)pk.innerText=pendKyc;
+const ru=document.getElementById('adminRecentUsers');if(ru)ru.innerHTML=DB.users.slice(-5).reverse().map(u=>'<div class="flex justify-between border-b py-2"><span><b>'+u.name+'</b> <span class="text-xs text-gray-400">'+u.email+'</span></span><button onclick="viewUserDetails('+u.id+')" class="text-blue-600 font-bold text-xs">Manage →</button></div>').join('')||'<p class="text-gray-400 text-xs">No users yet</p>';
+const rl=document.getElementById('adminRecentLogs');if(rl)rl.innerHTML=DB.logs.slice(-5).reverse().map(l=>'<div class="flex justify-between border-b py-2"><span><b>'+l.action+'</b> - '+l.user+'</span><span class="text-xs text-gray-400">'+l.date+'</span></div>').join('')||'<p class="text-gray-400 text-xs">No logs yet</p>';
+renderUsers();renderAdminWallets();
+const sel=document.getElementById('creditUserSelect');
+sel.innerHTML=DB.users.map(u=>'<option value="'+u.id+'">'+u.name+' - '+u.email+' - '+fmt(u.balance)+'</option>').join('')||'<option>No users</option>';
+updateSelectedUserInfo();
+document.getElementById('logsList').innerHTML=!DB.logs.length?'<p class="text-sm text-gray-400">No logs yet.</p>':DB.logs.slice().reverse().map(l=>'<div class="flex justify-between border-b py-3 text-sm"><span><b>'+l.action+'</b> - '+l.user+' - '+l.note+'</span><span class="text-xs text-gray-400">'+l.date+'</span></div>').join('');
+const depDiv=document.getElementById('depositRequestsList');
+if(!DB.deposits.length)depDiv.innerHTML='<p class="text-sm text-gray-400">No deposit requests yet.</p>';
+else depDiv.innerHTML=DB.deposits.map((d,i)=>'<div class="flex flex-col md:flex-row justify-between gap-3 border-b py-4 text-sm"><div><b>'+d.user+'</b> ('+d.email+')<br>'+d.method+' - <b>'+fmt(d.amount)+'</b><br><span class="text-xs text-gray-400 font-mono">TXID: '+d.txid+'</span><br><span class="text-xs px-2 py-1 rounded-full '+(d.status=='Approved'?'bg-emerald-50 text-emerald-600':d.status=='Pending'?'bg-amber-50 text-amber-600':'bg-red-50 text-red-600')+' font-bold">'+d.status+'</span></div>'+(d.status=='Pending'?'<div class="flex gap-2 shrink-0"><button onclick="approveDeposit('+i+')" class="bg-emerald-500 text-white px-4 py-2.5 rounded-full text-xs font-bold">Approve & Credit</button><button onclick="rejectDeposit('+i+')" class="bg-gray-100 px-4 py-2.5 rounded-full text-xs font-bold">Reject</button></div>':'')+'</div>').join('');
+const wdDiv=document.getElementById('withdrawalRequestsList');
+if(!DB.withdrawals.length)wdDiv.innerHTML='<p class="text-sm text-gray-400">No withdrawal requests yet.</p>';
+else wdDiv.innerHTML=DB.withdrawals.map((w,i)=>'<div class="flex flex-col md:flex-row justify-between gap-3 border-b py-4 text-sm"><div><b>'+w.user+'</b> ('+w.email+')<br>Amount: <b>'+fmt(w.amount)+'</b><br><span class="text-xs text-gray-400 font-mono">Wallet: '+w.wallet+'</span><br><span class="text-xs px-2 py-1 rounded-full '+(w.status=='Approved'?'bg-emerald-50 text-emerald-600':w.status=='Pending'?'bg-amber-50 text-amber-600':'bg-red-50 text-red-600')+' font-bold">'+w.status+'</span></div>'+(w.status=='Pending'?'<div class="flex gap-2 shrink-0"><button onclick="approveWithdrawal('+i+')" class="bg-emerald-500 text-white px-4 py-2.5 rounded-full text-xs font-bold">Approve & Send</button><button onclick="rejectWithdrawal('+i+')" class="bg-gray-100 px-4 py-2.5 rounded-full text-xs font-bold">Reject</button></div>':'')+'</div>').join('');
+const kycDiv=document.getElementById('kycList');
+if(!DB.kyc.length)kycDiv.innerHTML='<p class="text-sm text-gray-400">No KYC submissions yet.</p>';
+else kycDiv.innerHTML=DB.kyc.map(k=>'<div class="neo-card p-5 flex flex-col md:flex-row justify-between gap-4"><div><p class="font-bold">'+k.fullName+' <span class="text-xs px-2 py-1 rounded-full '+(k.status=='Verified'?'bg-emerald-50 text-emerald-600':k.status=='Pending'?'bg-amber-50 text-amber-600':'bg-red-50 text-red-600')+'">'+k.status+'</span></p><p class="text-sm text-gray-500 mt-1">'+k.email+' • '+k.phone+'<br>'+k.idType+' - '+k.idNumber+' • '+k.country+'</p><button onclick="viewKYC(\''+k.email+'\')" class="text-xs font-bold text-blue-600 underline mt-2">View ID Photos & Selfie →</button></div>'+(k.status=='Pending'?'<div class="flex gap-2 shrink-0 items-start"><button onclick="approveKYC(\''+k.email+'\')" class="bg-emerald-500 text-white px-4 py-2.5 rounded-full text-xs font-bold">✅ Approve</button><button onclick="rejectKYC(\''+k.email+'\')" class="bg-red-500 text-white px-4 py-2.5 rounded-full text-xs font-bold">❌ Reject</button></div>':'')+'</div>').join('');
+}
+const coins=[["BTC",97420,2.4],["ETH",3420,1.8],["USDT",1,0.01],["BNB",695,-0.8],["SOL",212,3.2],["XRP",2.42,-1.2],["GOLD",2640,0.6],["OIL",71.2,1.1]];
+document.getElementById('ticker').innerHTML=(coins.map(c=>'<span>'+c[0]+' $'+c[1].toLocaleString()+' <span style="color:'+(c[2]>=0?'#00E68A':'#FF4D6D')+'">'+(c[2]>=0?'▲':'▼')+' '+Math.abs(c[2])+'%</span></span>').join(' • ')).repeat(2);
+const ctx=document.getElementById('heroChart');
+if(ctx){new Chart(ctx,{type:'line',data:{labels:['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],datasets:[{data:[12000,14500,13200,17800,19500,22100,24580],borderColor:'#2A7FFF',backgroundColor:'rgba(42,127,255,0.15)',fill:true,tension:0.4,pointRadius:0}]},options:{plugins:{legend:{display:false}},scales:{x:{display:false},y:{display:false}}}});}
+calcProfit();
+if(currentUser){applyAuthUI();goViewDirect('dashboard');if(currentUser.role=='admin')switchView('admin');else switchView('investor');}else{applyAuthUI();goViewDirect('landing');}
+refreshUI();renderDepositOptions();
+</script>
+</body>
+</html>
+<!-- ============ END OF ADD CODE ============ -->
